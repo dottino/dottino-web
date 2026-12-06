@@ -8,8 +8,9 @@
   const REF = (Q.get('ref') || Q.get('utm_source') || (() => { const r = document.referrer; return /instagram/i.test(r) ? 'instagram' : /tiktok/i.test(r) ? 'tiktok' : /youtube/i.test(r) ? 'youtube' : /facebook/i.test(r) ? 'facebook' : ''; })() || 'direct').replace(/[^\w-]/g, '').slice(0, 30);
   const SOCIAL = /instagram|tiktok|youtube|facebook/.test(REF);
   const INAPP = /Instagram|FBAN|FBAV|musical_ly|TikTok|BytedanceWebview|Snapchat/i.test(navigator.userAgent || '');
-  function track(name) { try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'event/ear/' + name, title: 'ear ' + name, event: true }); } catch (e) { /* ignore */ } }
-  setTimeout(() => { if (!(window.goatcounter && window.goatcounter.count)) return; track('from/' + REF);
+  const IS_BOT = !!(navigator.webdriver || /HeadlessChrome|bot|crawler|spider|facebookexternalhit|Google-InspectionTool|Preview/i.test(navigator.userAgent || ''));
+  function track(name) { try { if (!IS_BOT && window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'event/ear/' + name, title: 'ear ' + name, event: true }); } catch (e) { /* ignore */ } }
+  setTimeout(() => { if (IS_BOT || !(window.goatcounter && window.goatcounter.count)) return; track('from/' + REF);
     try { const u = new URL(location.href); let c = false; ['ref', 's', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach(k => { if (u.searchParams.has(k)) { u.searchParams.delete(k); c = true; } }); if (c) history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { /* ignore */ } }, 1500);
 
   const rnd = n => Math.floor(Math.random() * n);
