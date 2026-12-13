@@ -256,6 +256,7 @@
   // ---------- the check ----------
   const S = { stage: 'intro', plays: null, i: 0, qs: [], picks: [], playing: false, heard: false, answered: false, replays: 0 };
   const GRADES = [{ v: 'g12', t: 'Grade 1–2' }, { v: 'g3', t: 'Grade 3' }, { v: 'g4', t: 'Grade 4' }, { v: 'g5', t: 'Grade 5' }, { v: 'g6', t: 'Grade 6+' }, { v: 'none', t: 'No exam / not sure' }];
+  const PRE_G = ({ '3': 'g3', '4': 'g4', '5': 'g5' })[Q.get('g') || Q.get('grade') || ''] || '';
   const playsNum = () => ({ g12: 2, g3: 3, g4: 4, g5: 5, g6: 6 })[S.plays] || 0;
   function build() { S.qs = [qMeter(), qChange(), rhythmQ(4), shapeQ(4), shapeQ(5), rhythmQ(5)]; S.picks = []; S.i = 0; }
 
@@ -270,7 +271,7 @@
         </section>
         <section class="below">
           <p class="caption"><b>Which grade are you playing at, or working towards?</b> We’ll compare it with your&nbsp;ear.</p>
-          <div class="grades">${GRADES.map(g => `<button class="opt sm" data-v="${g.v}">${g.t}</button>`).join('')}</div>
+          <div class="grades">${GRADES.map(g => `<button class="opt sm${g.v === PRE_G ? ' pre' : ''}" data-v="${g.v}">${g.t}</button>`).join('')}</div>
         </section>`;
       app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { unlock(); S.plays = b.dataset.v; track('plays/' + S.plays); track('start'); build(); S.stage = 'q'; newQ(); });
       return;
@@ -444,8 +445,16 @@
           <a class="go" id="goWeek" href="/aural?g=${target}&w=1&ref=ear-${encodeURIComponent(REF)}"><b>Start Grade ${target} listening practice free</b><span>Week 1 of the Grade ${target} plan: four 10-minute lessons with Basso, the same tools you just saw. No sign-up.</span></a>
           <button class="go linkish" id="again"><b>Try a new set of questions</b><span>Every check is different.</span></button>
         </div>
-        <div class="actions"><button class="btn primary" id="share">Share my result</button><button class="btn ghost" id="send">Send to a parent or teacher</button></div>
-        <p class="share-note" id="shareNote" hidden></p>
+        <div class="report-box">
+          <p class="rb-head">Send this check to your teacher or parent</p>
+          <p class="rb-sub">Save a clean summary card showing which listening skills are secure and what to practise first.</p>
+          <div class="report-btns">
+            <button class="btn primary full" id="saveCard" type="button">⬇ Save Report Card (PNG)</button>
+            <a class="btn wa" id="waShare" href="#" target="_blank" rel="noopener">WhatsApp</a>
+            <button class="btn ghost" id="copyReport" type="button">Copy summary</button>
+          </div>
+          <p class="share-note" id="shareNote" hidden></p>
+        </div>
         ${INAPP ? '<p class="tip">Tip: the full lessons work best in Safari or Chrome. Tap ••• and choose “Open in browser”.</p>' : ''}
         <form class="mail" id="mail" novalidate>
           <label for="mailIn"><b>Get Grade ${target} listening tips by email</b><span>Free Grade ${target} practice tips for parents and students (the full Grade ${target} pack is open above). Under 13? Ask a parent to enter their email. No spam.</span></label>
@@ -453,15 +462,120 @@
           <p class="mail-msg" id="mailMsg" role="status"></p>
         </form>
       </section>`;
-    const url = location.origin + '/ear-check/?ref=share';
-    async function share(text, ev) {
-      track(ev); const note = $('shareNote');
-      try { if (navigator.share) { await navigator.share({ title: 'Dottino Ear Check', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-      try { await navigator.clipboard.writeText(text + ' ' + url); note.textContent = 'Copied. Paste it into a message.'; } catch (e) { note.textContent = text + ' ' + url; }
-      note.hidden = false;
+    const url = location.origin + '/ear-check/?ref=report';
+    const playsLbl = plays ? GRADES.find(g => g.v === S.plays).t : '';
+    const summaryLines = [
+      'Dottino · 3-Min ABRSM Ear Check',
+      playsLbl ? '• Playing level: ' + playsLbl : '',
+      `• Ear check: ${lv ? 'around Grade ' + lv : 'building up to Grade 3'} (${total}/6)`,
+      `• Breakdown: G3 ${scoreOf(3)}/2 · G4 ${scoreOf(4)}/2 · G5 ${scoreOf(5)}/2`,
+      missed.length ? '• Focus on first: ' + missed.slice(0, 3).join(', ') : '• All 6 listening checks right!',
+      'Free 3-min check: ' + location.origin + '/ear-check/?ref=whatsapp-report'
+    ].filter(Boolean).join('\n');
+    const waEl = $('waShare');
+    if (waEl) {
+      waEl.href = 'https://wa.me/?text=' + encodeURIComponent(summaryLines);
+      waEl.onclick = () => track('report/whatsapp');
     }
-    $('share').onclick = () => share(`I got ${total}/6 on the Dottino Ear Check (${lv ? 'around Grade ' + lv : 'building up to Grade 3'}). How far can your ear go?`, 'share');
-    $('send').onclick = () => share(`My ear check result: ${total}/6, ${lv ? 'around Grade ' + lv : 'building up to Grade 3'} ${plays ? '(I’m working at ' + GRADES.find(g => g.v === S.plays).t + ')' : ''}. Here’s the check:`, 'send-adult');
+    $('copyReport').onclick = async () => {
+      track('report/copy'); const note = $('shareNote');
+      try { await navigator.clipboard.writeText(summaryLines); note.textContent = 'Summary copied — paste into WhatsApp, email, or a lesson note.'; }
+      catch (e) { note.textContent = summaryLines; }
+      note.hidden = false;
+    };
+    function buildReportCanvas() {
+      const W = 1080, H = 1280, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const g = c.getContext('2d');
+      const rrect = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+      const wrapText = (txt, x, y, maxW, lh) => {
+        const words = txt.split(' '); let line = '', cy = y;
+        words.forEach(w => { const test = line ? line + ' ' + w : w; if (g.measureText(test).width > maxW && line) { g.fillText(line, x, cy); line = w; cy += lh; } else line = test; });
+        if (line) { g.fillText(line, x, cy); cy += lh; }
+        return cy;
+      };
+      // Paper background
+      g.fillStyle = '#F4EFE6'; g.fillRect(0, 0, W, H);
+      // Main card
+      rrect(56, 56, W - 112, H - 112, 36); g.fillStyle = '#FFFDF9'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#E2DACD'; g.stroke();
+      // Top brand & date
+      g.fillStyle = '#E9553A'; g.font = '800 26px "Bricolage Grotesque", system-ui, sans-serif';
+      g.fillText('DOTTINO · 3-MIN ABRSM EAR CHECK', 108, 134);
+      const dt = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      g.fillStyle = '#6A6475'; g.font = '700 24px "Atkinson Hyperlegible", system-ui, sans-serif';
+      g.textAlign = 'right'; g.fillText(dt, W - 108, 134); g.textAlign = 'left';
+      // Headline
+      g.fillStyle = '#1E1B2E'; g.font = '800 62px "Bricolage Grotesque", system-ui, sans-serif';
+      let y = wrapText(head, 108, 224, W - 216, 74);
+      // Score + target pills
+      y += 14;
+      rrect(108, y, 168, 56, 28); g.fillStyle = '#1E1B2E'; g.fill();
+      g.fillStyle = '#FFFDF9'; g.font = '800 28px "Bricolage Grotesque", system-ui, sans-serif';
+      g.textAlign = 'center'; g.fillText(`Score ${total}/6`, 192, y + 38); g.textAlign = 'left';
+      if (playsLbl) {
+        const tw = Math.max(250, g.measureText('Playing: ' + playsLbl).width + 52);
+        rrect(294, y, tw, 56, 28); g.fillStyle = '#F4EFE6'; g.fill(); g.strokeStyle = '#E2DACD'; g.lineWidth = 2; g.stroke();
+        g.fillStyle = '#1E1B2E'; g.font = '700 26px "Atkinson Hyperlegible", system-ui, sans-serif';
+        g.fillText('Playing: ' + playsLbl, 320, y + 37);
+      }
+      // Divider
+      y += 96; g.strokeStyle = '#E2DACD'; g.lineWidth = 2; g.beginPath(); g.moveTo(108, y); g.lineTo(W - 108, y); g.stroke();
+      // 3 grade rows
+      y += 56;
+      [3, 4, 5].forEach(gr => {
+        const sc = scoreOf(gr);
+        g.fillStyle = '#1E1B2E'; g.font = '800 34px "Bricolage Grotesque", system-ui, sans-serif';
+        g.fillText(`Grade ${gr} level`, 108, y);
+        [0, 1].forEach(j => {
+          g.beginPath(); g.arc(W - 250 + j * 44, y - 11, 14, 0, Math.PI * 2);
+          g.fillStyle = j < sc ? '#E9553A' : '#E2DACD'; g.fill();
+        });
+        g.fillStyle = '#6A6475'; g.font = '700 30px "Atkinson Hyperlegible", system-ui, sans-serif';
+        g.textAlign = 'right'; g.fillText(`${sc}/2`, W - 108, y); g.textAlign = 'left';
+        y += 74;
+      });
+      // Focus on first box
+      y += 14;
+      const boxH = missed.length ? 220 : 170;
+      rrect(108, y, W - 216, boxH, 24);
+      g.fillStyle = missed.length ? 'rgba(233, 85, 58, 0.10)' : 'rgba(27, 122, 69, 0.10)'; g.fill();
+      g.fillStyle = missed.length ? '#E9553A' : '#1B7A45';
+      g.font = '800 26px "Bricolage Grotesque", system-ui, sans-serif';
+      g.fillText(missed.length ? 'FOCUS ON FIRST' : 'ALL 6 LISTENING CHECKS RIGHT', 144, y + 52);
+      g.fillStyle = '#1E1B2E'; g.font = '700 30px "Atkinson Hyperlegible", system-ui, sans-serif';
+      const focusMsg = missed.length
+        ? missed.slice(0, 3).join('  ·  ')
+        : `Ready for full Grade ${target} exam-order mocks (including singing back, sight-singing & musical features).`;
+      wrapText(focusMsg, 144, y + 104, W - 288, 44);
+      // Footer CTA strip
+      rrect(108, H - 224, W - 216, 114, 24); g.fillStyle = '#1E1B2E'; g.fill();
+      g.fillStyle = '#FFFDF9'; g.font = '800 30px "Bricolage Grotesque", system-ui, sans-serif';
+      g.fillText('Free 3-minute ear check: dottino.app/ear-check', 144, H - 170);
+      g.fillStyle = '#CFC8DC'; g.font = '400 22px "Atkinson Hyperlegible", system-ui, sans-serif';
+      g.fillText('Listening snapshot only · independent practice tool, not affiliated with ABRSM', 144, H - 134);
+      return c;
+    }
+    $('saveCard').onclick = async () => {
+      track('report/save-card'); const note = $('shareNote');
+      try {
+        const canvas = buildReportCanvas();
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        const file = blob && typeof File === 'function' ? new File([blob], 'dottino-ear-check-report.png', { type: 'image/png' }) : null;
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ title: 'Dottino Ear Check Report', text: resultText, files: [file] }); return; }
+          catch (e) { if (e && e.name === 'AbortError') return; }
+        }
+        const a = document.createElement('a');
+        a.href = blob ? URL.createObjectURL(blob) : canvas.toDataURL('image/png');
+        a.download = 'dottino-ear-check-report.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        if (blob) setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        note.textContent = 'Report card saved as PNG — ready to send to your teacher or parent.';
+        note.hidden = false;
+      } catch (e) {
+        note.textContent = 'Could not generate image on this browser — tap “Copy summary” instead.';
+        note.hidden = false;
+      }
+    };
     $('goWeek').onclick = () => track('go/week1-g' + target);
     if ($('goPack')) {
       $('goPack').onclick = () => {
