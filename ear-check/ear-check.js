@@ -8,10 +8,20 @@
   const REF = (Q.get('ref') || Q.get('utm_source') || (() => { const r = document.referrer; return /instagram/i.test(r) ? 'instagram' : /tiktok/i.test(r) ? 'tiktok' : /youtube/i.test(r) ? 'youtube' : /facebook/i.test(r) ? 'facebook' : ''; })() || 'direct').replace(/[^\w-]/g, '').slice(0, 30);
   const SOCIAL = /instagram|tiktok|youtube|facebook/.test(REF);
   const INAPP = /Instagram|FBAN|FBAV|musical_ly|TikTok|BytedanceWebview|Snapchat/i.test(navigator.userAgent || '');
-  const IS_BOT = !!(navigator.webdriver || /HeadlessChrome|bot|crawler|spider|facebookexternalhit|Google-InspectionTool|Preview/i.test(navigator.userAgent || ''));
-  function track(name) { try { if (!IS_BOT && window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'event/ear/' + name, title: 'ear ' + name, event: true }); } catch (e) { /* ignore */ } }
-  setTimeout(() => { if (IS_BOT || !(window.goatcounter && window.goatcounter.count)) return; track('from/' + REF);
-    try { const u = new URL(location.href); let c = false; ['ref', 's', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach(k => { if (u.searchParams.has(k)) { u.searchParams.delete(k); c = true; } }); if (c) history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { /* ignore */ } }, 1500);
+  const IS_BOT = !!(navigator.webdriver || /HeadlessChrome|bot|crawler|spider|facebookexternalhit|Google-InspectionTool|Preview|Slackbot|Twitterbot|WhatsApp|Discordbot|LinkedInBot|TelegramBot|Applebot|Bytespider|TikTok/i.test(navigator.userAgent || ''));
+  let NO_TRACK = Q.get('preview') === '1' || Q.get('notrack') === '1';
+  try {
+    if (Q.get('notrack') === '1') localStorage.setItem('dottino:notrack', '1');
+    else if (Q.get('notrack') === '0') localStorage.removeItem('dottino:notrack');
+    if (localStorage.getItem('dottino:notrack') === '1') NO_TRACK = true;
+  } catch (e) { /* ignore */ }
+  function track(name) { try { if (!IS_BOT && !NO_TRACK && window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'event/ear/' + name, title: 'ear ' + name, event: true }); } catch (e) { /* ignore */ } }
+  let humanTracked = false;
+  function trackHuman() { if (humanTracked) return; humanTracked = true; track('human/' + REF); }
+  // Clean tracking params from URL bar without firing bot-polluted load events
+  setTimeout(() => {
+    try { const u = new URL(location.href); let c = false; ['ref', 's', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'preview', 'notrack'].forEach(k => { if (u.searchParams.has(k)) { u.searchParams.delete(k); c = true; } }); if (c) history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { /* ignore */ }
+  }, 1200);
 
   const rnd = n => Math.floor(Math.random() * n);
   const pick = a => a[rnd(a.length)];
@@ -273,7 +283,7 @@
           <p class="caption"><b>Which grade are you playing at, or working towards?</b> We’ll compare it with your&nbsp;ear.</p>
           <div class="grades">${GRADES.map(g => `<button class="opt sm${g.v === PRE_G ? ' pre' : ''}" data-v="${g.v}">${g.t}</button>`).join('')}</div>
         </section>`;
-      app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { unlock(); S.plays = b.dataset.v; track('plays/' + S.plays); track('start'); build(); S.stage = 'q'; newQ(); });
+      app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { unlock(); S.plays = b.dataset.v; trackHuman(); track('plays/' + S.plays); track('start'); build(); S.stage = 'q'; newQ(); });
       return;
     }
     if (S.stage === 'result') return renderResult();
@@ -372,8 +382,11 @@
   function diffIdx(r, ok) { const on = rr => { let t = 0; return rr.map(d => { const x = t; t += d; return x + ':' + d; }); }; const a = on(r), b = new Set(on(ok)); return a.map((k, i) => (b.has(k) ? -1 : i)).filter(i => i >= 0); }
 
   function newQ() { S.playing = false; S.heard = false; S.answered = false; S.replays = 0; render(); prepare(S.qs[S.i]); }
+  let q1Played = false;
   function start() {
-    unlock(); const q = S.qs[S.i]; if (S.heard) { S.replays++; track('replay'); }
+    unlock(); trackHuman(); const q = S.qs[S.i];
+    if (S.i === 0 && !q1Played) { q1Played = true; track('audio-q1'); }
+    if (S.heard) { S.replays++; track('replay'); }
     const btn = $('play'); if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
     prepare(q).then(() => {
       if (S.answered || S.qs[S.i] !== q) return;
@@ -401,9 +414,11 @@
     const app = $('app'), total = S.qs.filter((q, i) => S.picks[i] === q.ans).length, lv = levelOf(), plays = playsNum();
     const head = lv ? `Your ear: around Grade ${lv}` : 'Your ear: building up to Grade 3';
     let gap = '';
+    const isCasual = S.plays === 'none';
     if (plays >= 3 && plays <= 5 && lv) gap = lv >= plays ? `You’re working at Grade ${plays}, and your ear is keeping up. Nice.` : `You’re working at Grade ${plays}; your ear came out around Grade ${lv}. That gap is very common: lessons spend most of the time on pieces, so listening skills fall behind. It closes quickly with short, regular practice.`;
     else if (plays >= 3 && plays <= 5) gap = `You’re working at Grade ${plays}; your ear isn’t at Grade 3 level yet. That’s common, and it’s the easiest gap to close: a few minutes of listening a day makes a real difference.`;
     else if (plays === 6) gap = 'This check stops at Grade 5. If you got 6/6, your ear is ready for more.';
+    else if (isCasual) gap = lv ? `No exam needed — your ear came out around Grade ${lv} level. Building this listening habit makes playing by ear, sight-reading and learning new pieces noticeably faster.` : 'No exam needed — a few minutes of structured listening a day quickly trains your ear to spot pitch, rhythm and harmony in any piece you play.';
     const target = Math.min(5, Math.max(3, lv >= 5 ? 5 : plays >= 3 && plays <= 5 ? plays : lv + 1 || 3));
     const SKILL = {
       '3:meter': 'Time signature (2/3/4 beats)',
@@ -420,11 +435,16 @@
     const P = window.DottinoPay;
     const payOn = !!(P && P.active() && P.CFG && P.CFG.prices && P.CFG.prices['g' + target]);
     const owned = !!(payOn && P.hasAccess(target));
+    const weekCta = `<a class="go${isCasual && !owned ? ' pack' : ''}" id="goWeek" href="/aural?g=${target}&w=1&ref=ear-${encodeURIComponent(REF)}"><b>Start Grade ${target} listening practice free</b><span>Week 1 (four 10-minute sessions with Basso, same visual tools). Instant start — no sign-up.</span></a>`;
+    const packDesc = isCasual ? 'All 8 weeks of structured ear training, 6 months access. One payment, no auto-renewal.' : 'All 8 weeks plus mock exams, 6 months access. One payment, no auto-renewal.';
     const packCta = owned
       ? `<a class="go pack" id="goPack" href="/aural?g=${target}&w=1&ref=ear-owned-${encodeURIComponent(REF)}"><b>Grade ${target} pack unlocked — open lessons</b><span>All 8 weeks and mock exams are open on this device.</span></a>`
       : payOn
-        ? `<button class="go pack" id="goPack" type="button"><b>Unlock the full 8-week Grade ${target} pack · £15</b><span>All 8 weeks plus mock exams, 6 months access. One payment, no auto-renewal.</span><span class="pack-trust">🔒 Apple Pay &amp; Card · 📱 Restore on any device by email · ✓ 14-day refund</span></button>`
-        : `<a class="go pack" id="goPack" href="/aural?g=${target}&w=2&ref=ear-pack-${encodeURIComponent(REF)}"><b>Unlock the full 8-week Grade ${target} pack · £15</b><span>All 8 weeks plus mock exams, 6 months access. One payment, no auto-renewal.</span></a>`;
+        ? `<button class="go${isCasual ? '' : ' pack'}" id="goPack" type="button"><b>Unlock the full 8-week Grade ${target} pack · £15</b><span>${packDesc}</span><span class="pack-trust">🔒 Apple Pay &amp; Card · 📱 Restore on any device by email · ✓ 14-day refund</span></button>`
+        : `<a class="go${isCasual ? '' : ' pack'}" id="goPack" href="/aural?g=${target}&w=2&ref=ear-pack-${encodeURIComponent(REF)}"><b>Unlock the full 8-week Grade ${target} pack · £15</b><span>${packDesc}</span></a>`;
+    const ctasHtml = isCasual && !owned
+      ? `${weekCta}${packCta}<p class="pack-msg" id="packMsg" role="status" hidden></p>`
+      : `${packCta}<p class="pack-msg" id="packMsg" role="status" hidden></p>${weekCta}`;
     const resultText = `Dottino Ear Check: ${total}/6 · ${lv ? 'around Grade ' + lv : 'building up to Grade 3'}`;
     try { localStorage.setItem('dottino:earcheck', JSON.stringify({ total, lv, plays: S.plays, missed, at: Date.now() })); } catch (e) { /* ignore */ }
     track('finish'); track('result/' + (lv ? 'g' + lv : 'pre3')); if (plays >= 3 && plays <= 5) track('gap/plays' + plays + '-ear' + lv);
@@ -440,9 +460,7 @@
       <section class="below">
         ${SOCIAL ? `<p class="caption"><b>Came from a Basso video?</b> Comment your grade and score: <span class="hl">“${plays ? (GRADES.find(g => g.v === S.plays).t + ' · ') : ''}${total}/6”</span></p>` : ''}
         <div class="next">
-          ${packCta}
-          <p class="pack-msg" id="packMsg" role="status" hidden></p>
-          <a class="go" id="goWeek" href="/aural?g=${target}&w=1&ref=ear-${encodeURIComponent(REF)}"><b>Start Grade ${target} listening practice free</b><span>Week 1 of the Grade ${target} plan: four 10-minute lessons with Basso, the same tools you just saw. No sign-up.</span></a>
+          ${ctasHtml}
           <button class="go linkish" id="again"><b>Try a new set of questions</b><span>Every check is different.</span></button>
         </div>
         <div class="report-box">
