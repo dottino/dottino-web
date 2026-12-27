@@ -1,29 +1,35 @@
-/* Dottino · ABRSM Grade 5 Music Theory Interactive App
-   Landing (Live P1 Specimen + 7 Rule Primers + Save the Pass 47->50 + Day-1 £39 Offer)
-   Quiet Exam Workbench (15-Min Quick Diagnostic + 120-Min Full 75-Mark Mock)
-   Score Diagnosis + 1080x1280 PNG Parent/Teacher Report Card + Make It Right Review */
+/* Dottino · ABRSM Grade 5 Music Theory Interactive App (Flagship V2)
+   P0: Deterministic option shuffling (preserved on resume), zero stem/title spoilers,
+       exact section-ratio Quick Diagnostic formula, non-75-mark Drill accuracy scale.
+   P1: All 7 sections hands-on Interactive Staff Labs, 3 separated banks (Mock / Drill / Unseen Mastery),
+       per-wrong-choice diagnostic routing + restrained Basso, personal error-grouped study plan.
+   P2: Redesigned Hero Alto-clef hands-on rewrite + Mini-Piano + Unseen Check,
+       VexFlow Save the Pass (47->48->49->50), blind cadence primer, safe session resume. */
 (function () {
   'use strict';
 
   const DATA = window.TheoryPaper1;
   const STAFF = window.TheoryStaff;
   const PIANO = window.TheoryPiano;
+  const LAB = window.TheoryLab;
+  const DRILLS = window.TheoryDrills || { DRILL_GROUPS: [], UNSEEN_CHECKS: [], ERROR_LABELS: {} };
   if (!DATA) return;
 
-  const SESSION_KEY = 'dottino:theory5:session:v1';
-  const HISTORY_KEY = 'dottino:theory5:history:v1';
+  const SESSION_KEY = 'dottino:theory5:session:v2';
+  const HISTORY_KEY = 'dottino:theory5:history:v2';
+  const MASTERY_KEY = 'dottino:theory5:mastery:v1';
   const ZH_KEY = 'dottino:theory5:zh';
 
-  // Unified 5-Paper Registry (Paper #1 Free + Papers #2-#5 Mastery Pack = 375 exact marks)
+  // Unified 5-Paper Mock Registry (375 exact marks — NEVER leaked into Section Drills!)
   const PAID_MAP = window.TheoryPapers || {};
   const ALL_PAPERS = [
     {
       id: 'paper1',
       num: 1,
       title: 'Paper #1 · Core Diagnostic & Mock',
-      subtitle: 'G Major 3/4 Context · B♭ Clarinet · 5♯ / 6♭ · Enharmonic Tritone',
+      subtitle: 'Allegretto 3/4 Context · B♭ Clarinet · 5♯ / 6♭ · Enharmonic Intervals',
       paid: false,
-      contextLabel: 'Bars 1–4 · Allegretto (G Major)',
+      contextLabel: 'Bars 1–4 · Allegretto',
       contextScore: DATA.CONTEXT_SCORE,
       contextScore2: DATA.CONTEXT_SCORE_2,
       GROUPS: DATA.GROUPS,
@@ -34,21 +40,29 @@
     PAID_MAP.paper5,
   ].filter(Boolean);
 
+  // Map every group (both Mock papers & separate Drill bank) by ID
   const GROUP_INDEX = {};
   ALL_PAPERS.forEach((p) => {
     (p.GROUPS || []).forEach((g) => {
       g._paperId = p.id;
+      g._bank = 'mock';
       GROUP_INDEX[g.id] = g;
     });
   });
+  (DRILLS.DRILL_GROUPS || []).forEach((g) => {
+    g._paperId = 'drill';
+    g._bank = 'drill';
+    GROUP_INDEX[g.id] = g;
+  });
 
+  // Unlock preview hook for local QA (?unlocktest=1 / ?unlocktest=0)
   try {
     const sp0 = new URLSearchParams(location.search);
     if (sp0.get('unlocktest') === '1') sessionStorage.setItem('dottino:theory5:unlocktest', '1');
     else if (sp0.get('unlocktest') === '0') sessionStorage.removeItem('dottino:theory5:unlocktest');
   } catch (e) {}
 
-  // Bot-proof GoatCounter helper (respects ?notrack=1 / ?preview=1 / localhost)
+  // Bot-proof GoatCounter helper
   const TRACK = (function () {
     let ref = 'direct';
     try {
@@ -77,43 +91,99 @@
       humanFired = true;
       send('human/' + ref, 'theory human ' + ref);
     }
-    ['pointerdown', 'keydown'].forEach((ev) => {
-      window.addEventListener(ev, markHuman, { once: true, passive: true });
-    });
+    ['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, markHuman, { once: true, passive: true }));
     return { send, ref: () => ref };
   })();
+
+  // Deterministic PRNG for session option shuffling (preserves exact order on resume!)
+  function hashStr(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function isCanonicalBinary(opts) {
+    if (!opts || opts.length !== 2) return false;
+    const a = String(opts[0]).toLowerCase();
+    const b = String(opts[1]).toLowerCase();
+    return (a.startsWith('true') && b.startsWith('false')) ||
+      (a.startsWith('false') && b.startsWith('true')) ||
+      (a.startsWith('yes') && b.startsWith('no')) ||
+      (a.startsWith('no') && b.startsWith('yes'));
+  }
+
+  function getShuffledOpts(item, seed) {
+    const arr = [...item.opts];
+    if (isCanonicalBinary(arr)) {
+      // Always place True/Yes first and False/No second (never keep answer pinned to index 0!)
+      const a = String(arr[0]).toLowerCase();
+      if (a.startsWith('false') || a.startsWith('no')) return [arr[1], arr[0]];
+      return arr;
+    }
+    let s = hashStr(String(seed || 1) + ':' + item.id);
+    for (let i = arr.length - 1; i > 0; i--) {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      const j = (s >>> 16) % (i + 1);
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  // Separate Mastery Store (viewedDemo vs fixedByHand vs unseenPassed — NEVER mutates original mock score!)
+  function readMastery() {
+    try {
+      const m = JSON.parse(localStorage.getItem(MASTERY_KEY) || 'null');
+      if (m && typeof m === 'object') {
+        return {
+          fixedByHand: Array.isArray(m.fixedByHand) ? m.fixedByHand : [],
+          viewedDemo: Array.isArray(m.viewedDemo) ? m.viewedDemo : [],
+          unseenPassed: Array.isArray(m.unseenPassed) ? m.unseenPassed : [],
+        };
+      }
+    } catch (e) {}
+    return { fixedByHand: [], viewedDemo: [], unseenPassed: [] };
+  }
+
+  function recordMastery(kind, id) {
+    const m = readMastery();
+    if (!m[kind]) return;
+    if (!m[kind].includes(id)) {
+      m[kind].push(id);
+      try { localStorage.setItem(MASTERY_KEY, JSON.stringify(m)); } catch (e) {}
+    }
+  }
 
   // Global app state
   const state = {
     view: 'landing', // 'landing' | 'exam' | 'result' | 'review'
     zh: false,
-    heroMode: 'aug4', // 'aug4' | 'dim5'
+    heroLab: { letter: 'f', oct: 4, acc: '#', solved: false },
     primerIdx: 0,
-    primerCadenceMode: 'c', // 'c' | 'f'
-    examinerPicks: {}, // { sp1: opt, sp2: opt, sp3: opt }
-    exam: null, // { mode:'quick'|'full', groupIds:[], idx:0, answers:{}, flags:{}, remainingSec:900|7200, startedAt, mapOpen:false, timeNotice:false }
-    result: null, // computed score object
-    reviewFilter: 'missed', // 'missed' | 'flagged' | 'all'
-    mirState: {}, // per-item interactive state for Make It Right widgets
+    primerBlindGuess: '',
+    examinerPicks: {},
+    confirmDiscard: false,
+    exam: null,
+    result: null,
+    reviewFilter: 'missed',
+    mirState: {},
+    sessionFixedIds: {},
   };
 
-  try {
-    state.zh = localStorage.getItem(ZH_KEY) === '1';
-  } catch (e) {}
+  try { state.zh = localStorage.getItem(ZH_KEY) === '1'; } catch (e) {}
 
   let timerHandle = null;
-
   const $app = document.getElementById('app');
   const $zhBtn = document.getElementById('zh-toggle');
   const $modalRoot = document.getElementById('modal-root');
 
-  // Utilities
   function esc(str) {
     return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   function fmtTime(sec) {
@@ -137,6 +207,20 @@
     return DATA.SECTIONS.find((s) => s.id === secId);
   }
 
+  function inferErrTag(group, item) {
+    if (item && item.errTag) return item.errTag;
+    if (group && group.errTag) return group.errTag;
+    const sec = group ? group.sec : 1;
+    const txt = ((group && group.stem) || '') + ' ' + ((item && item.prompt) || '');
+    if (sec === 1) return 'rhythm_grouping';
+    if (sec === 2) return /transpos|clarinet|horn|trumpet|sounding|written/i.test(txt) ? 'transposition' : 'clefs_keys';
+    if (sec === 3) return /harmonic|melodic|chromatic|scale/i.test(txt) ? 'minor_scales' : 'clefs_keys';
+    if (sec === 4) return 'enharmonic';
+    if (sec === 5) return 'cadence_harmony';
+    if (sec === 6) return 'terms_instruments';
+    return 'score_context';
+  }
+
   function saveSession() {
     if (!state.exam) return;
     try {
@@ -145,6 +229,7 @@
         paperId: state.exam.paperId || 'paper1',
         drillSecId: state.exam.drillSecId || null,
         title: state.exam.title || '',
+        seed: state.exam.seed,
         groupIds: state.exam.groupIds,
         idx: state.exam.idx,
         answers: state.exam.answers,
@@ -162,9 +247,7 @@
       const obj = JSON.parse(raw);
       if (!obj || !Array.isArray(obj.groupIds) || !obj.groupIds.length) return null;
       return obj;
-    } catch (e) {
-      return null;
-    }
+    } catch (e) { return null; }
   }
 
   function clearSession() {
@@ -176,10 +259,13 @@
     catch (e) { return []; }
   }
 
-  function bestForPaper(paperId) {
+  function paperStats(paperId) {
     const list = readHistory().filter((h) => (h.paperId || 'paper1') === paperId && h.mode === 'full');
     if (!list.length) return null;
-    return Math.max(...list.map((h) => h.score75 || 0));
+    // list is newest-first; oldest is first attempt!
+    const first = list[list.length - 1];
+    const best = Math.max(...list.map((h) => h.score75 || 0));
+    return { first: first.score75, best, attempts: list.length };
   }
 
   function saveHistory(res) {
@@ -192,9 +278,10 @@
         score75: res.score75,
         rawEarned: res.rawEarned,
         rawTotal: res.rawTotal,
+        pct: res.accuracyPct,
         band: res.band.key,
       });
-      localStorage.setItem(HISTORY_KEY, JSON.stringify(prev.slice(0, 24)));
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(prev.slice(0, 30)));
     } catch (e) {}
   }
 
@@ -241,21 +328,14 @@
     }
   });
 
-  // Timer management
   function stopTimer() {
-    if (timerHandle) {
-      clearInterval(timerHandle);
-      timerHandle = null;
-    }
+    if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
   }
 
   function startTimer() {
     stopTimer();
     timerHandle = setInterval(() => {
-      if (!state.exam || state.view !== 'exam') {
-        stopTimer();
-        return;
-      }
+      if (!state.exam || state.view !== 'exam') { stopTimer(); return; }
       if (state.exam.remainingSec > 0) {
         state.exam.remainingSec -= 1;
         const el = document.getElementById('exam-timer-val');
@@ -273,11 +353,12 @@
     }, 1000);
   }
 
-  // Start or Resume Exam / Drill
+  // Start or Resume Exam / Independent Section Drill
   function startExam(mode, resumeData, paperId, drillSecId) {
     PIANO && PIANO.stop();
+    state.confirmDiscard = false;
     if (resumeData) {
-      state.exam = Object.assign({ mapOpen: false, timeNotice: false, paperId: 'paper1' }, resumeData);
+      state.exam = Object.assign({ mapOpen: false, timeNotice: false, paperId: 'paper1', seed: 104729 }, resumeData);
     } else if (mode === 'drill') {
       const sec = getSection(drillSecId || 1);
       const paid = hasTheoryPaid();
@@ -285,22 +366,20 @@
         openMasteryCheckout();
         return;
       }
-      const sourcePapers = paid ? ALL_PAPERS : [ALL_PAPERS[0]];
-      let groups = [];
-      sourcePapers.forEach((p) => {
-        const matching = (p.GROUPS || []).filter((g) => g.sec === sec.id);
-        groups = groups.concat(paid ? matching.slice(0, 2) : matching);
-      });
+      // Strictly draw from SEPARATED Training/Drill Bank (NEVER leaks Papers #2-#5!)
+      const groups = (DRILLS.DRILL_GROUPS || []).filter((g) => g.sec === sec.id);
+      const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
       state.exam = {
         mode: 'drill',
         paperId: 'drill',
         drillSecId: sec.id,
-        title: `Section 0${sec.id} Weak-Spot Drill · ${sec.name}`,
+        title: `Section 0${sec.id} Training Drill · ${sec.name}`,
+        seed,
         groupIds: groups.map((g) => g.id),
         idx: 0,
         answers: {},
         flags: {},
-        remainingSec: 15 * 60,
+        remainingSec: 12 * 60,
         startedAt: Date.now(),
         mapOpen: false,
         timeNotice: false,
@@ -316,10 +395,12 @@
       const groups = mode === 'quick'
         ? DATA.GROUPS.filter((g) => g.quick)
         : paper.GROUPS;
+      const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
       state.exam = {
         mode,
         paperId: paper.id,
         title: mode === 'quick' ? '15-Min Quick Diagnostic' : `Full 75-Mark Mock · Paper #${paper.num}`,
+        seed,
         groupIds: groups.map((g) => g.id),
         idx: 0,
         answers: {},
@@ -338,79 +419,75 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // Exact Scoring & PDF P6 Quick-Diagnostic Weighted Formula
+  // Exact Scoring (Item-Level Section Accuracy for Quick Diagnostic -> 100% consistent with section bars!)
   function scoreExam(exam) {
     const groups = exam.groupIds.map(getGroup).filter(Boolean);
     const bySec = {};
     DATA.SECTIONS.forEach((s) => {
-      bySec[s.id] = { sec: s, earned: 0, possible: 0, groupRatios: [], missed: [] };
+      bySec[s.id] = { sec: s, earned: 0, possible: 0, missed: [] };
     });
 
     let rawEarned = 0;
     let rawTotal = 0;
     const allItems = [];
+    const errorBuckets = {};
 
     groups.forEach((g) => {
-      let gEarned = 0;
-      let gMax = 0;
       g.items.forEach((it) => {
         const userAns = exam.answers[it.id] || '';
         const ok = userAns === it.ans;
         const pts = it.marks || 1;
-        gMax += pts;
         rawTotal += pts;
+        bySec[g.sec].possible += pts;
         if (ok) {
-          gEarned += pts;
           rawEarned += pts;
+          bySec[g.sec].earned += pts;
         }
-        const entry = { group: g, item: it, userAns, ok, flagged: !!exam.flags[g.id] };
+        const errTag = inferErrTag(g, it);
+        const entry = { group: g, item: it, userAns, ok, errTag, flagged: !!exam.flags[g.id] };
         allItems.push(entry);
-        if (!ok) bySec[g.sec].missed.push(entry);
+        if (!ok) {
+          bySec[g.sec].missed.push(entry);
+          if (!errorBuckets[errTag]) errorBuckets[errTag] = { tag: errTag, lostMarks: 0, items: [] };
+          errorBuckets[errTag].lostMarks += pts;
+          errorBuckets[errTag].items.push(entry);
+        }
       });
-      bySec[g.sec].earned += gEarned;
-      bySec[g.sec].possible += gMax;
-      bySec[g.sec].groupRatios.push(gMax > 0 ? gEarned / gMax : 0);
     });
 
-    let score75 = 0;
+    let weightedSum = 0;
     const sectionBreakdown = DATA.SECTIONS.map((s) => {
       const b = bySec[s.id];
-      let estSec = 0;
-      if (exam.mode === 'quick') {
-        // PDF P6: average of group ratios in section * section official max weight
-        const avgRatio = b.groupRatios.length
-          ? b.groupRatios.reduce((a, v) => a + v, 0) / b.groupRatios.length
-          : 0;
-        estSec = avgRatio * s.max;
-      } else {
-        estSec = b.earned;
-      }
-      score75 += estSec;
-      const pct = b.possible > 0 ? Math.round((b.earned / b.possible) * 100) : 0;
+      const ratio = b.possible > 0 ? b.earned / b.possible : 0;
+      const estSec = exam.mode === 'quick' ? ratio * s.max : b.earned;
+      weightedSum += estSec;
       return {
         sec: s,
         earned: b.earned,
         possible: b.possible,
         estSec: Math.round(estSec * 10) / 10,
-        pct,
+        pct: b.possible > 0 ? Math.round(ratio * 100) : 0,
         missed: b.missed,
       };
     });
 
-    if (exam.mode === 'drill') {
-      score75 = rawTotal > 0 ? Math.round((rawEarned / rawTotal) * 75) : 0;
-    } else {
-      score75 = exam.mode === 'quick' ? Math.round(score75) : rawEarned;
-    }
-    score75 = Math.max(0, Math.min(75, score75));
+    const accuracyPct = rawTotal > 0 ? Math.round((rawEarned / rawTotal) * 100) : 0;
+    let score75 = exam.mode === 'quick' ? Math.round(weightedSum) : (exam.mode === 'full' ? rawEarned : null);
+    if (score75 !== null) score75 = Math.max(0, Math.min(75, score75));
 
     let band;
-    if (score75 >= 65) band = { key: 'dist', label: 'Distinction', zh: '优秀 (Distinction)', cls: 'dist' };
-    else if (score75 >= 60) band = { key: 'merit', label: 'Merit', zh: '良好 (Merit)', cls: 'merit' };
-    else if (score75 >= 50) band = { key: 'pass', label: 'Pass', zh: '及格 (Pass)', cls: 'pass' };
-    else band = { key: 'below', label: 'Below Pass', zh: '暂未达及格线', cls: 'below' };
+    if (exam.mode === 'drill') {
+      if (accuracyPct >= 85) band = { key: 'secure', label: 'Secure', zh: '掌握稳固 (≥85%)', cls: 'pass' };
+      else if (accuracyPct >= 67) band = { key: 'dev', label: 'Developing', zh: '达标巩固中 (67–84%)', cls: 'merit' };
+      else band = { key: 'below', label: 'Needs Practice', zh: '需重点强化 (<67%)', cls: 'below' };
+    } else {
+      if (score75 >= 65) band = { key: 'dist', label: 'Distinction', zh: '优秀 (Distinction)', cls: 'dist' };
+      else if (score75 >= 60) band = { key: 'merit', label: 'Merit', zh: '良好 (Merit)', cls: 'merit' };
+      else if (score75 >= 50) band = { key: 'pass', label: 'Pass', zh: '及格 (Pass)', cls: 'pass' };
+      else band = { key: 'below', label: 'Below Pass', zh: '暂未达及格线', cls: 'below' };
+    }
 
-    // Top 3 Marks to Recover First: prioritize missed items from weakest sections
+    const errorPlan = Object.values(errorBuckets).sort((a, b) => b.lostMarks - a.lostMarks);
     const weakSecs = [...sectionBreakdown].filter((s) => s.possible > 0).sort((a, b) => a.pct - b.pct);
     const topRecover = [];
     for (const ws of weakSecs) {
@@ -420,19 +497,22 @@
       if (topRecover.length >= 3) break;
     }
 
-    const totalSec = exam.mode === 'full' ? 120 * 60 : 15 * 60;
+    const totalSec = exam.mode === 'full' ? 120 * 60 : (exam.mode === 'drill' ? 12 * 60 : 15 * 60);
     const elapsedSec = Math.max(1, totalSec - (exam.remainingSec || 0));
 
     return {
       mode: exam.mode,
       paperId: exam.paperId || 'paper1',
       drillSecId: exam.drillSecId || null,
-      title: exam.title || (exam.mode === 'quick' ? '15-Min Quick Diagnostic' : 'Full 75-Mark Mock · Paper #1'),
+      title: exam.title || 'ABRSM Grade 5 Theory',
       score75,
+      weightedExact: Math.round(weightedSum * 10) / 10,
+      accuracyPct,
       rawEarned,
       rawTotal,
       band,
       sectionBreakdown: exam.mode === 'drill' ? sectionBreakdown.filter((s) => s.possible > 0) : sectionBreakdown,
+      errorPlan,
       topRecover,
       allItems,
       elapsedSec,
@@ -446,10 +526,11 @@
     closeModal();
     const res = scoreExam(state.exam);
     state.result = res;
+    state.sessionFixedIds = {};
     state.reviewFilter = res.rawEarned < res.rawTotal ? 'missed' : 'all';
     clearSession();
     saveHistory(res);
-    TRACK.send('finish/' + res.mode, 'theory finish ' + res.mode + ' ' + res.score75);
+    TRACK.send('finish/' + res.mode, 'theory finish ' + res.mode + ' ' + (res.score75 !== null ? res.score75 : res.accuracyPct));
     state.view = 'result';
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -461,7 +542,7 @@
     if (hasTheoryPaid()) {
       showInfoModal(
         'Grade 5 Mastery Pack Active',
-        'All 5 full 75-mark papers (375 syllabus marks) and all 7 cross-paper section drills are unlocked on this browser.',
+        'All 5 full 75-mark papers (375 marks), the separate 7-section training drill bank, and unseen mastery checks are unlocked on this browser.',
         'Open Paper Library'
       );
       return;
@@ -475,36 +556,31 @@
         onDone: (ok) => {
           if (ok) {
             render();
-            showInfoModal('Unlocked · Grade 5 Mastery Pack', 'Thank you! Your Grade 5 Music Theory Mastery Pack is now active on this browser.', 'Continue');
+            showInfoModal('Unlocked · Grade 5 Mastery Pack', 'Thank you! All 5 full 75-mark mock papers and all 7 independent section drill banks are now unlocked.', 'Continue');
           }
         },
-      }).catch(() => {
-        showCheckoutSetupModal();
-      });
+      }).catch(() => showCheckoutFallbackModal());
     } else {
-      showCheckoutSetupModal();
+      showCheckoutFallbackModal();
     }
   }
 
-  function showCheckoutSetupModal() {
+  function showCheckoutFallbackModal() {
     $modalRoot.innerHTML = `
       <div class="modal-backdrop" id="modal-bg">
         <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="m-title">
           <div class="eyebrow">Grade 5 Complete Exam Mastery Pack · £39</div>
-          <h3 id="m-title" style="font-family:var(--f-serif);font-size:24px">All 5 Full Papers Ready · Checkout Connecting</h3>
+          <h3 id="m-title" style="font-family:var(--f-serif);font-size:24px">Could not open Paddle overlay</h3>
           <p style="color:var(--muted);font-size:14.5px">
-            All 5 full 75-mark mock papers (375 marks) and 7 cross-paper weak-spot drills are built and loaded. Paper #1 is 100% open right now with no sign-up; live Paddle checkout (£39 one-time, 6 months access) activates as soon as the live Paddle price ID is linked.
+            If your browser or network blocked Paddle checkout, try disabling ad-blockers or email tim@dottino.app for direct help.
           </p>
-          ${state.zh ? `<div class="zh-note">全部 5 套 75 分全真模拟卷（共 375 分）与 7 板块跨卷专项特训已全部内置就绪。第 1 套完整模拟卷与 15 分钟诊断现已全免费开放；£39 一次性买断收银台填入 Paddle Price ID 后即刻启用。</div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px">
-            <button type="button" class="btn spruce" id="m-start-quick">Try Free 15-Min Diagnostic</button>
-            <a class="btn outline" href="mailto:tim@dottino.app?subject=ABRSM%20Grade%205%20Theory%20Mastery%20Pack">Contact Tim</a>
+            <a class="btn spruce" href="mailto:tim@dottino.app?subject=ABRSM%20Grade%205%20Theory%20Mastery%20Pack">Contact Tim</a>
             <button type="button" class="btn outline" id="m-close">Close</button>
           </div>
         </div>
       </div>`;
     document.getElementById('m-close').onclick = closeModal;
-    document.getElementById('m-start-quick').onclick = () => { closeModal(); startExam('quick'); };
     document.getElementById('modal-bg').onclick = (e) => { if (e.target.id === 'modal-bg') closeModal(); };
   }
 
@@ -513,7 +589,7 @@
       <div class="modal-backdrop" id="modal-bg">
         <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="r-title">
           <h3 id="r-title" style="font-family:var(--f-serif);font-size:23px">Restore your Dottino purchase</h3>
-          <p style="color:var(--muted);font-size:14.5px">Enter the email address you used at Paddle checkout to unlock your pack on this device.</p>
+          <p style="color:var(--muted);font-size:14.5px">Enter the email address used at Paddle checkout to unlock your Grade 5 Theory Mastery Pack on this device.</p>
           <input type="email" id="restore-email" class="exam-input" style="max-width:100%" placeholder="name@example.com">
           <div id="restore-msg" style="font-size:13.5px;min-height:1.2em;color:var(--muted)"></div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -559,9 +635,7 @@
     document.getElementById('modal-bg').onclick = (e) => { if (e.target.id === 'modal-bg') closeModal(); };
   }
 
-  function closeModal() {
-    $modalRoot.innerHTML = '';
-  }
+  function closeModal() { $modalRoot.innerHTML = ''; }
 
   // ===================== LANDING VIEW =====================
   function renderLanding() {
@@ -569,20 +643,20 @@
     let resumeHtml = '';
     if (saved) {
       const ansCount = Object.keys(saved.answers || {}).length;
-      const totalMarks = saved.groupIds.reduce((sum, gid) => {
-        const g = getGroup(gid);
-        return sum + (g ? g.items.length : 0);
-      }, 0);
-      const label = saved.mode === 'quick' ? '15-Min Quick Diagnostic' : 'Full 75-Mark Mock Paper #1';
+      const totalMarks = saved.groupIds.reduce((sum, gid) => sum + (getGroup(gid)?.items.length || 0), 0);
+      const label = saved.title || (saved.mode === 'quick' ? '15-Min Quick Diagnostic' : 'Full 75-Mark Mock');
       resumeHtml = `
         <div class="resume-bar">
           <div>
-            <b>Unfinished session saved: ${label}</b>
+            <b>Continue where you left off: ${esc(label)}</b>
             <span class="tnum">${ansCount} / ${totalMarks} marks answered · ${fmtTime(saved.remainingSec)} remaining</span>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
             <button type="button" class="btn spruce sm" id="btn-resume">Resume Session →</button>
-            <button type="button" class="btn outline sm" id="btn-discard">Discard</button>
+            ${state.confirmDiscard
+              ? `<button type="button" class="btn coral sm" id="btn-discard-yes">Confirm Discard</button>
+                 <button type="button" class="btn outline sm" id="btn-discard-no">Keep</button>`
+              : `<button type="button" class="btn outline sm" id="btn-discard-ask" style="font-size:12.5px;color:var(--muted)">Reset</button>`}
           </div>
         </div>`;
     }
@@ -592,18 +666,19 @@
     const exScore = 47 + fixedCount;
     const exPassed = exScore >= 50;
     const paid = hasTheoryPaid();
+    const mastery = readMastery();
 
     $app.innerHTML = `
-      <!-- OXFORD SPRUCE HERO COVER -->
+      <!-- OXFORD SPRUCE HERO COVER + HANDS-ON SIGNATURE CHALLENGE -->
       <section class="hero-cover">
         <div>
           <div class="hero-kicker">ABRSM Grade 5 Music Theory · Online Exam Syllabus</div>
-          <h1 class="hero-title">ABRSM Grade 5 Music Theory.</h1>
-          <div class="hero-italic">75 marks. 7 sections. Real notation &amp; piano audio.</div>
+          <h1 class="hero-title">See it. Hear it. Fix it.</h1>
+          <div class="hero-italic">75 marks. 7 sections. Real notation &amp; hands-on score repair.</div>
           <p class="hero-sub">
-            Find your exact Grade 5 mark traps in 15 minutes — or sit a full 2-hour 75-mark online mock paper with publication-grade Bravura engraving and interactive score fixes.
+            Try the 30-second Alto-clef rewrite on the right first — or jump straight into a 15-minute diagnostic that maps your exact Grade 5 mark traps across all 7 syllabus sections.
           </p>
-          ${state.zh ? `<div class="zh-note" style="background:rgba(230,190,106,0.14);color:#FFFDF9;border-color:var(--gold-bright)">全真对齐英皇五级乐理线上机考大纲（7 大板块共 75 分 · 50 及格 / 60 良好 / 65 优秀）。免注册，先用 15 分钟快速诊断找出最容易丢分的 3 个考点。</div>` : ''}
+          ${state.zh ? `<div class="zh-note" style="background:rgba(230,190,106,0.14);color:#FFFDF9;border-color:var(--gold-bright)">全真对齐英皇五级乐理线上机考（7 板块 75 分 · 50 及格 / 60 良好 / 65 优秀）。先在右侧亲手改一道中音谱号等音题，再用 15 分钟诊断锁定你的失分规律。</div>` : ''}
           <div class="hero-ctas">
             <button type="button" class="btn gold" id="cta-quick">Start 15-Min Diagnostic →</button>
             <button type="button" class="btn outline-light" id="cta-full">Full 75-Mark Mock (2 hrs)</button>
@@ -611,30 +686,12 @@
           <div class="hero-meta tnum">
             <span>Pass 50 · Merit 60 · Distinction 65</span>
             <span>No sign-up needed</span>
-            <span>Paper #1 completely free</span>
+            <span>Paper #1 free</span>
           </div>
         </div>
 
-        <!-- LIVE P1 SPECIMEN: C-F# vs C-Gb -->
-        <div class="specimen-box">
-          <div class="spec-top">
-            <span class="spec-badge">Live Specimen · Section 04</span>
-            <span class="spec-badge tnum" style="opacity:0.85">1 Mark Trap</span>
-          </div>
-          <div class="spec-prompt">Same two piano keys. Two different exam marks.</div>
-          <div class="spec-stage" id="hero-spec-stage"></div>
-          <div class="spec-controls">
-            <button type="button" class="spec-tab ${state.heroMode === 'aug4' ? 'active' : ''}" data-hmode="aug4">C – F♯ (Aug 4th)</button>
-            <button type="button" class="spec-tab ${state.heroMode === 'dim5' ? 'active' : ''}" data-hmode="dim5">C – G♭ (Dim 5th)</button>
-            <button type="button" class="spec-hear" id="hero-hear">♪ Hear Piano</button>
-          </div>
-          <div class="spec-caption" id="hero-spec-caption">
-            ${state.heroMode === 'aug4'
-              ? '<strong>C → F♯ = Augmented 4th.</strong> Count letters C–D–E–F (4 letters, 6 semitones). Write G♭ by mistake and ABRSM marks it 0.'
-              : '<strong>C → G♭ = Diminished 5th.</strong> Exact same 6 semitones on the keyboard, but C–D–E–F–G spans 5 letter names — a completely different exam answer.'}
-          </div>
-          ${state.zh ? `<div style="font-size:12.5px;color:rgba(255,253,249,0.78)">${state.heroMode === 'aug4' ? '中文要点：C 到 F 占 4 个音名字母（四度），加升号为增四度；在琴键上与 C–G♭ 完全同音，但考场写错字母直接零分。' : '中文要点：C 到 G 占 5 个音名字母（五度），加降号为减五度。英皇乐理永远先数音名字母，再算半音。'}</div>` : ''}
-        </div>
+        <!-- REDESIGNED P4 HANDS-ON SIGNATURE CHALLENGE (NO ANSWER SPOILED ON BUTTONS!) -->
+        <div class="specimen-box" id="hero-challenge-mount"></div>
       </section>
 
       ${resumeHtml}
@@ -645,7 +702,7 @@
           <div>
             <div class="eyebrow">3-Minute Rule Primers · Learn Before You Drill</div>
             <h2 class="sec-title">Every Grade 5 rule, heard on a real piano</h2>
-            <p class="sec-sub">Built for self-study students and parents: review any of the 7 syllabus sections in under three minutes before taking a mock paper.</p>
+            <p class="sec-sub">Review any of the 7 syllabus sections in under three minutes — including our blind cadence ear test in Section 5.</p>
           </div>
         </div>
         <div class="primer-tabs" role="tablist" aria-label="Syllabus sections">
@@ -669,36 +726,38 @@
             <div style="font-size:14px;font-weight:700">${esc(primer.demoLabel)}</div>
             <div id="primer-staff" class="score-box" style="padding:6px 8px"></div>
             <div id="primer-controls" class="mir-controls"></div>
+            <div id="primer-extra"></div>
           </div>
         </div>
       </section>
 
-      <!-- SAVE THE PASS (47 -> 50) EXAMINER TEASER -->
+      <!-- SAVE THE PASS (47 -> 48 -> 49 -> 50) WITH VEXFLOW RED-MARKED SNIPPETS -->
       <section class="section" id="examiner">
         <div class="sec-head">
           <div>
-            <div class="eyebrow">Play Examiner · 60-Second Warm-Up</div>
+            <div class="eyebrow">Basso’s Last Three Marks · 60-Second Examiner Challenge</div>
             <h2 class="sec-title">Save the Pass: 47 → 50 / 75</h2>
-            <p class="sec-sub">Basso sat a mock paper and landed 3 marks short of a Pass. Spot the 3 classic Grade 5 mark traps below to lift the paper over 50.</p>
+            <p class="sec-sub">Repair the three red-marked errors on Basso’s mock script below (kept separate from your own exam scores).</p>
           </div>
         </div>
         <div class="examiner-card">
-          <div class="ex-meter">
-            <div>
-              <div style="font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted)">Paper Score</div>
-              <div class="ex-score tnum ${exPassed ? 'passed' : ''}">${exScore} / 75 ${exPassed ? '· PASS' : '· Need ' + (50 - exScore) + ' more'}</div>
-            </div>
-            <div style="font-size:13.5px;color:var(--muted)">${fixedCount} of 3 examiner fixes found</div>
+          <div class="pass-steps tnum">
+            <div class="pass-step reached"><strong>47</strong><span>3 red marks found</span></div>
+            <div class="pass-step ${exScore >= 48 ? 'reached' : ''}"><strong>48</strong><span>Fix leading note</span></div>
+            <div class="pass-step ${exScore >= 49 ? 'reached' : ''}"><strong>49</strong><span>Fix transposition</span></div>
+            <div class="pass-step goal ${exPassed ? 'reached' : ''}"><strong>50</strong><span>${exPassed ? 'PASS ✓' : 'Target Pass'}</span></div>
           </div>
           <div class="ex-slots">
             ${DATA.SAVE_THE_PASS.map((sp) => {
               const pick = state.examinerPicks[sp.id];
               const isRight = pick === sp.ans;
+              const wrongHint = (pick && !isRight && sp.wrongHints && sp.wrongHints[pick]) || 'Check the Grade 5 rule and try another fix.';
               return `
                 <div class="ex-item ${isRight ? 'fixed' : ''}">
                   <div style="font-size:12px;font-weight:700;color:var(--spruce);text-transform:uppercase;letter-spacing:0.08em">${esc(sp.title)}</div>
-                  <div style="font-size:13.5px;color:var(--muted)">${esc(sp.given)}</div>
-                  <div style="font-size:14.5px;font-weight:700">${esc(sp.prompt)}</div>
+                  <div style="font-size:13px;color:var(--muted)">${esc(sp.given)}</div>
+                  <div class="score-box" style="padding:4px 6px"><div id="sp-staff-${sp.id}"></div></div>
+                  <div style="font-size:14px;font-weight:700">${esc(sp.prompt)}</div>
                   <div class="ex-chip-row">
                     ${sp.opts.map((opt) => {
                       let cls = '';
@@ -706,7 +765,7 @@
                       return `<button type="button" class="ex-opt ${cls}" data-spid="${sp.id}" data-opt="${esc(opt)}">${esc(opt)}</button>`;
                     }).join('')}
                   </div>
-                  ${pick ? `<div style="font-size:13px;color:${isRight ? 'var(--good)' : 'var(--coral)'};font-weight:700">${isRight ? '✓ +1 mark · ' + esc(sp.explain) : 'Not quite — check the Grade 5 rule and try another option.'}</div>` : ''}
+                  ${pick ? `<div style="font-size:13px;color:${isRight ? 'var(--good)' : 'var(--coral)'};font-weight:700">${isRight ? '✓ +1 mark · ' + esc(sp.explain) : esc(wrongHint)}</div>` : ''}
                 </div>`;
             }).join('')}
           </div>
@@ -717,35 +776,41 @@
                 <p>“${esc(DATA.BASSO_QUIPS.examinerPass.en)}”</p>
                 ${state.zh ? `<small>${esc(DATA.BASSO_QUIPS.examinerPass.zh)}</small>` : ''}
                 <div style="margin-top:8px">
-                  <button type="button" class="btn spruce sm" id="ex-go-diag">Now test your own score (15 min) →</button>
+                  <button type="button" class="btn spruce sm" id="ex-go-diag">Now diagnose your own score (15 min) →</button>
                 </div>
               </div>
             </div>` : ''}
         </div>
       </section>
 
-      <!-- 5-PAPER MOCK LIBRARY & 7-SECTION TARGETED DRILLS -->
+      <!-- 3-BANK ARCHITECTURE: 5 MOCK PAPERS + SEPARATE 7-SECTION TRAINING DRILL BANK -->
       <section class="section" id="library">
         <div class="sec-head">
           <div>
-            <div class="eyebrow">5 Full Mock Papers (375 Marks) &amp; Section Drills</div>
-            <h2 class="sec-title">Practice Paper Library</h2>
-            <p class="sec-sub">Every paper strictly matches the 75-mark ABRSM Grade 5 online exam format with its own original 8-bar Music in Context score.</p>
+            <div class="eyebrow">Separated Mock Bank (375 Marks) &amp; Training Drill Bank (42 Fresh Items)</div>
+            <h2 class="sec-title">5 Full Mock Papers &amp; Independent Section Drills</h2>
+            <p class="sec-sub">Timed mock papers stay clean and unspoiled — training drills draw from a separate 42-question bank, and unseen transfer checks verify genuine mastery.</p>
           </div>
-          ${paid ? `<span class="pill-unlocked">✓ Mastery Pack Unlocked · All 5 Papers Open</span>` : `<button type="button" class="btn gold sm" id="lib-unlock-top">Unlock Papers #2–#5 · £39</button>`}
+          ${paid ? `<span class="pill-unlocked">✓ Mastery Pack Unlocked · All 5 Papers &amp; Drills Open</span>` : `<button type="button" class="btn gold sm" id="lib-unlock-top">Unlock Mastery Pack · £39</button>`}
         </div>
+        ${(mastery.fixedByHand.length || mastery.unseenPassed.length) ? `
+          <div class="mastery-pills" style="margin-bottom:14px">
+            <span class="good">Hands-on fixes completed: ${mastery.fixedByHand.length}</span>
+            <span class="good">Unseen transfer checks passed: ${mastery.unseenPassed.length}</span>
+            <span>Audio demos viewed: ${mastery.viewedDemo.length}</span>
+          </div>` : ''}
         <div class="paper-grid">
           ${ALL_PAPERS.map((p) => {
             const locked = p.paid && !paid;
-            const best = bestForPaper(p.id);
+            const st = paperStats(p.id);
             return `
               <div class="paper-card ${!p.paid ? 'free-card' : (locked ? 'locked' : 'free-card')}">
                 <div class="paper-head">
                   <span class="${!p.paid ? 'pill-free' : (locked ? 'pill-paid' : 'pill-unlocked')}">
                     ${!p.paid ? 'Free · Open Now' : (locked ? '🔒 Mastery Pack' : '✓ Unlocked')}
                   </span>
-                  <span class="tnum" style="font-size:12.5px;font-weight:700;color:var(--muted)">
-                    ${best !== null ? `Best: ${best}/75` : '75 marks · 2 hrs'}
+                  <span class="tnum" style="font-size:12px;font-weight:700;color:var(--muted)">
+                    ${st ? `1st: ${st.first}/75 · Best: ${st.best}/75` : 'Unseen · 75 marks'}
                   </span>
                 </div>
                 <h3 style="font-family:var(--f-serif);font-size:20px">${esc(p.title)}</h3>
@@ -753,7 +818,7 @@
                 <div style="margin-top:auto;padding-top:6px;display:flex;gap:8px;flex-wrap:wrap">
                   ${locked
                     ? `<button type="button" class="btn outline sm" data-open-paper="${p.id}">Unlock Paper #${p.num} · £39</button>`
-                    : `<button type="button" class="btn spruce sm" data-open-paper="${p.id}">Start Paper #${p.num} (75 marks) →</button>`}
+                    : `<button type="button" class="btn spruce sm" data-open-paper="${p.id}">${st ? 'Retake' : 'Start'} Paper #${p.num} →</button>`}
                   ${!p.paid ? `<button type="button" class="btn outline sm" id="lib-p1-quick">15-Min Diagnostic</button>` : ''}
                 </div>
               </div>`;
@@ -761,10 +826,10 @@
         </div>
 
         <div class="card" style="margin-top:18px">
-          <div class="eyebrow">Targeted Weak-Spot Drills · 15 Minutes Each</div>
-          <h3 style="font-family:var(--f-serif);font-size:22px;margin-top:4px">Drill a single section across all 5 papers</h3>
+          <div class="eyebrow">Independent Training Drill Bank · Never Leaks Mock Papers</div>
+          <h3 style="font-family:var(--f-serif);font-size:22px;margin-top:4px">Drill any single section (separate 42-item bank)</h3>
           <p style="font-size:14px;color:var(--muted);margin-top:4px">
-            ${paid ? 'All 7 cross-paper section drills are unlocked. Pick any weak section below.' : 'Section 01 (Rhythm) is free to try. Unlock the £39 Mastery Pack for cross-paper drills across all 7 syllabus sections.'}
+            ${paid ? 'All 7 independent section training banks are unlocked (graded by accuracy %, never conflated with 75-mark mocks).' : 'Section 01 (Rhythm) is free to try. Unlock the £39 Mastery Pack for all 7 independent section drill banks + unseen transfer checks.'}
           </p>
           <div class="drill-grid">
             ${DATA.SECTIONS.map((s) => {
@@ -775,36 +840,35 @@
                     <b>0${s.id}. ${esc(s.name)}</b>
                     <span style="font-size:11.5px;font-weight:700;white-space:nowrap;flex:none;color:${locked ? '#8A5A12' : 'var(--good)'}">${locked ? '🔒 Pack' : 'Start →'}</span>
                   </div>
-                  <span>${state.zh ? esc(s.zh) : `${paid ? 'Cross-paper 10-group drill' : (s.id === 1 ? 'Free Paper #1 Rhythm drill' : 'Included in £39 Mastery Pack')}`}</span>
+                  <span>${state.zh ? esc(s.zh) : (s.id === 1 || paid ? '6 fresh items · Separate bank' : 'Included in £39 Mastery Pack')}</span>
                 </button>`;
             }).join('')}
           </div>
         </div>
       </section>
 
-      <!-- DAY-1 COMMERCIAL OFFER (NO WAITLIST / NO EARLY-BIRD) -->
+      <!-- COMMERCIAL OFFER: CLEAR FREE VS £39 MASTERY VALUE -->
       <section class="section" id="pricing">
         <div class="sec-head">
           <div>
             <div class="eyebrow">Transparent Pricing · Built for Exam Certainty</div>
-            <h2 class="sec-title">Start free on Paper #1. Unlock the full pack when ready.</h2>
-            <p class="sec-sub">One-time payment, zero recurring subscriptions. Designed for students aiming for a clean Pass, Merit, or Distinction in 4–8 weeks.</p>
+            <h2 class="sec-title">Diagnose free on Paper #1. Fix recurring mistakes with the full Mastery Pack.</h2>
+            <p class="sec-sub">One-time payment, zero subscriptions. Built around three separated question banks (Mocks, Section Drills, Unseen Transfer Checks) so progress is genuine, not memorized.</p>
           </div>
         </div>
         <div class="offer-grid">
           <div class="offer-free">
             <span class="offer-tag">Free · Instant Access</span>
-            <h3 style="font-family:var(--f-serif);font-size:26px">Paper #1 &amp; Quick Diagnostic</h3>
+            <h3 style="font-family:var(--f-serif);font-size:26px">Diagnostic &amp; Paper #1</h3>
             <div class="price-line">
               <span class="price-big tnum">£0</span>
               <span class="price-note">No account or card required</span>
             </div>
             <ul class="check-list">
-              <li>15-Minute Weighted Diagnostic across all 7 syllabus sections</li>
-              <li>Complete 75-Mark Online Mock Exam (Paper #1, 2-hour timer)</li>
-              <li>All 7 Three-Minute Rule Primers with grand piano demos</li>
-              <li>Interactive <em>Make It Right</em> post-exam score fixes</li>
-              <li>Downloadable Parent &amp; Teacher Diagnostic Report Card (PNG)</li>
+              <li>15-Minute Weighted Diagnostic + Full 75-Mark Paper #1</li>
+              <li>All 7 Three-Minute Rule Primers with grand piano audio</li>
+              <li>Hands-on Hero Rewrite &amp; Section 01 Rhythm Training Drill</li>
+              <li>Error-grouped diagnostic summary &amp; downloadable PNG card</li>
             </ul>
             <div style="margin-top:auto;padding-top:8px;display:flex;gap:10px;flex-wrap:wrap">
               <button type="button" class="btn spruce" id="offer-start-quick">Start 15-Min Diagnostic</button>
@@ -820,11 +884,11 @@
               <span class="price-note">one-time · 6 months access · no subscription</span>
             </div>
             <ul class="check-list">
-              <li>5 Full 75-Mark Original Mock Papers (375 syllabus-aligned marks)</li>
-              <li>Section-by-section weak-spot drills (Alto/Tenor clefs, 6♯/6♭, cadences)</li>
-              <li>Full <em>Make It Right</em> interactive rewrites &amp; real piano playback</li>
-              <li>Parent &amp; teacher printable PNG scorecards across all attempts</li>
-              <li>Toggleable English + 中文 study notes (auto-locked during timed mocks)</li>
+              <li><strong>5 Unspoiled 75-Mark Mock Papers</strong> (375 marks, First Sitting vs Retake tracked)</li>
+              <li><strong>Separate 7-Section Training Drill Bank</strong> (42 fresh non-overlapping items)</li>
+              <li><strong>All 7 Hands-On Interactive Staff Labs</strong> + 14 Unseen Mastery Transfer Checks</li>
+              <li><strong>Personal Error-Pattern Recovery Plan</strong> across recurring mistakes</li>
+              <li>Toggleable EN + 中文 study notes (locked automatically during timed mocks)</li>
             </ul>
             <div style="margin-top:auto;padding-top:8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
               <button type="button" class="btn gold" id="btn-buy-mastery">
@@ -842,34 +906,47 @@
       </section>
     `;
 
-    // Bind Hero Specimen
-    renderHeroSpecimen();
-    $app.querySelectorAll('[data-hmode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.heroMode = btn.getAttribute('data-hmode');
-        TRACK.send('hero-demo', 'theory hero specimen toggle');
-        renderLanding();
+    // Mount redesigned Hero Hands-On Signature Challenge
+    if (LAB) {
+      LAB.mountHeroChallenge(document.getElementById('hero-challenge-mount'), {
+        zh: state.zh,
+        heroState: state.heroLab,
+        onSolved: () => {
+          recordMastery('fixedByHand', 'hero_tritone');
+          TRACK.send('hero-solved', 'theory hero hands-on solved');
+        },
+        onUnseenPass: (uid) => {
+          recordMastery('unseenPassed', uid);
+          TRACK.send('unseen-pass/' + uid, 'theory unseen pass ' + uid);
+        },
       });
-    });
-    document.getElementById('hero-hear').addEventListener('click', () => {
-      TRACK.send('hero-demo', 'theory hero specimen audio');
-      PIANO && PIANO.playInterval(48, 54);
+    }
+
+    // Render Save the Pass VexFlow snippets
+    DATA.SAVE_THE_PASS.forEach((sp) => {
+      const ok = state.examinerPicks[sp.id] === sp.ans;
+      STAFF.renderScore(document.getElementById('sp-staff-' + sp.id), ok ? sp.fixedScore : sp.score);
     });
 
-    // Bind Start CTAs
+    // Bind CTAs
     document.getElementById('cta-quick').onclick = () => startExam('quick');
-    document.getElementById('cta-full').onclick = () => startExam('full');
+    document.getElementById('cta-full').onclick = () => startExam('full', null, 'paper1');
     document.getElementById('offer-start-quick').onclick = () => startExam('quick');
-    document.getElementById('offer-start-full').onclick = () => startExam('full');
+    document.getElementById('offer-start-full').onclick = () => startExam('full', null, 'paper1');
     document.getElementById('btn-buy-mastery').onclick = openMasteryCheckout;
     document.getElementById('btn-restore').onclick = showRestoreModal;
 
     if (saved) {
       document.getElementById('btn-resume').onclick = () => startExam(saved.mode, saved);
-      document.getElementById('btn-discard').onclick = () => { clearSession(); renderLanding(); };
+      const ask = document.getElementById('btn-discard-ask');
+      if (ask) ask.onclick = () => { state.confirmDiscard = true; renderLanding(); };
+      const yes = document.getElementById('btn-discard-yes');
+      if (yes) yes.onclick = () => { clearSession(); state.confirmDiscard = false; renderLanding(); };
+      const no = document.getElementById('btn-discard-no');
+      if (no) no.onclick = () => { state.confirmDiscard = false; renderLanding(); };
     }
 
-    // Bind Primer Tabs & Demo
+    // Bind Primers
     $app.querySelectorAll('[data-pidx]').forEach((btn) => {
       btn.addEventListener('click', () => {
         PIANO && PIANO.stop();
@@ -883,8 +960,7 @@
     $app.querySelectorAll('[data-spid]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const spid = btn.getAttribute('data-spid');
-        const opt = btn.getAttribute('data-opt');
-        state.examinerPicks[spid] = opt;
+        state.examinerPicks[spid] = btn.getAttribute('data-opt');
         TRACK.send('save-the-pass', 'theory save the pass');
         renderLanding();
       });
@@ -892,58 +968,30 @@
     const exGo = document.getElementById('ex-go-diag');
     if (exGo) exGo.onclick = () => startExam('quick');
 
-    // Bind 5-Paper Library & 7-Section Drills
+    // Bind Library & Drills
     const libUnlock = document.getElementById('lib-unlock-top');
     if (libUnlock) libUnlock.onclick = openMasteryCheckout;
     const libP1Quick = document.getElementById('lib-p1-quick');
     if (libP1Quick) libP1Quick.onclick = () => startExam('quick');
     $app.querySelectorAll('[data-open-paper]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        startExam('full', null, btn.getAttribute('data-open-paper'));
-      });
+      btn.addEventListener('click', () => startExam('full', null, btn.getAttribute('data-open-paper')));
     });
     $app.querySelectorAll('[data-drill-sec]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        startExam('drill', null, null, Number(btn.getAttribute('data-drill-sec')));
-      });
-    });
-  }
-
-  function renderHeroSpecimen() {
-    const stage = document.getElementById('hero-spec-stage');
-    if (!stage || !STAFF) return;
-    const isAug = state.heroMode === 'aug4';
-    STAFF.renderScore(stage, {
-      clef: 'bass',
-      dark: true,
-      scale: 1.38,
-      width: 280,
-      height: 122,
-      staveY: 14,
-      notes: [
-        { keys: ['c/3'], dur: 'w', color: '#FFFDF9', label: 'C3' },
-        {
-          keys: [isAug ? 'f#/3' : 'gb/3'],
-          dur: 'w',
-          color: isAug ? '#E6BE6A' : '#FF967C',
-          label: isAug ? 'F♯3 (4th)' : 'G♭3 (5th)',
-        },
-      ],
+      btn.addEventListener('click', () => startExam('drill', null, null, Number(btn.getAttribute('data-drill-sec'))));
     });
   }
 
   function mountPrimerDemo(primer) {
     const staffEl = document.getElementById('primer-staff');
     const ctrlEl = document.getElementById('primer-controls');
+    const extraEl = document.getElementById('primer-extra');
     if (!staffEl || !ctrlEl) return;
+    if (extraEl) extraEl.innerHTML = '';
 
     if (primer.demoType === 'rhythm_contrast') {
       STAFF.renderScore(staffEl, {
         clef: 'treble', timeSig: '6/8', scale: 1.15, barWidth: 220, height: 112,
-        notes: [
-          { keys: ['a/4'], dur: '8' }, { keys: ['a/4'], dur: '8' }, { keys: ['a/4'], dur: '8' },
-          { keys: ['a/4'], dur: '8' }, { keys: ['a/4'], dur: '8' }, { keys: ['a/4'], dur: '8' },
-        ],
+        notes: Array.from({ length: 6 }, () => ({ keys: ['a/4'], dur: '8' })),
         beams: [[0, 2], [3, 5]],
       });
       ctrlEl.innerHTML = `
@@ -954,26 +1002,17 @@
     } else if (primer.demoType === 'transposition') {
       STAFF.renderScore(staffEl, {
         clef: 'treble', scale: 1.18, barWidth: 230, height: 112,
-        notes: [
-          { keys: ['c/4'], dur: 'q', label: 'C4' },
-          { keys: ['d/4'], dur: 'q', label: 'D4' },
-          { keys: ['e/4'], dur: 'q', label: 'E4' },
-          { keys: ['f/4'], dur: 'q', label: 'F4' },
-        ],
+        notes: [{ keys: ['c/4'], dur: 'q', label: 'C4' }, { keys: ['d/4'], dur: 'q', label: 'D4' }, { keys: ['e/4'], dur: 'q', label: 'E4' }, { keys: ['f/4'], dur: 'q', label: 'F4' }],
       });
       ctrlEl.innerHTML = `
-        <button type="button" class="btn outline sm" id="pd-wr">♪ Hear Written (C–F)</button>
-        <button type="button" class="btn spruce sm" id="pd-sd">♪ Hear Sounding B♭ (B♭–E♭)</button>`;
+        <button type="button" class="btn outline sm" id="pd-wr">♪ Written (C–F)</button>
+        <button type="button" class="btn spruce sm" id="pd-sd">♪ Sounding B♭ (B♭–E♭)</button>`;
       document.getElementById('pd-wr').onclick = () => PIANO.playNotes([60, 62, 64, 65], 0.42);
       document.getElementById('pd-sd').onclick = () => PIANO.playNotes([58, 60, 62, 63], 0.42);
     } else if (primer.demoType === 'scale_fix') {
       STAFF.renderScore(staffEl, {
         clef: 'treble', scale: 1.12, barWidth: 255, height: 112,
-        notes: [
-          { keys: ['e/5'], dur: 'q' }, { keys: ['f/5'], dur: 'q' },
-          { keys: ['g#/5'], dur: 'q', color: '#1E7F5C', label: 'G♯' },
-          { keys: ['a/5'], dur: 'h' },
-        ],
+        notes: [{ keys: ['e/5'], dur: 'q' }, { keys: ['f/5'], dur: 'q' }, { keys: ['g#/5'], dur: 'q', color: '#1E7F5C', label: 'G♯' }, { keys: ['a/5'], dur: 'h' }],
       });
       ctrlEl.innerHTML = `
         <button type="button" class="btn outline sm" id="pd-nat">♪ Natural (G♮–A)</button>
@@ -983,10 +1022,7 @@
     } else if (primer.demoType === 'interval_cmp') {
       STAFF.renderScore(staffEl, {
         clef: 'bass', scale: 1.18, barWidth: 230, height: 116,
-        notes: [
-          { keys: ['c/3', 'e/3'], dur: 'h', label: 'Maj 3rd' },
-          { keys: ['c/3', 'e/4'], dur: 'h', label: 'Maj 10th' },
-        ],
+        notes: [{ keys: ['c/3', 'e/3'], dur: 'h', label: 'Maj 3rd' }, { keys: ['c/3', 'e/4'], dur: 'h', label: 'Maj 10th' }],
       });
       ctrlEl.innerHTML = `
         <button type="button" class="btn outline sm" id="pd-m3">♪ Major 3rd (C3–E3)</button>
@@ -994,42 +1030,54 @@
       document.getElementById('pd-m3').onclick = () => PIANO.playInterval(48, 52);
       document.getElementById('pd-m10').onclick = () => PIANO.playInterval(48, 64);
     } else if (primer.demoType === 'cadence_context') {
+      // Blind listen first (Review Report Page 6 recommendation!)
       STAFF.renderScore(staffEl, {
         clef: 'treble', scale: 1.18, barWidth: 230, height: 112,
-        notes: [
-          { keys: ['f/4', 'a/4', 'c/5'], dur: 'h', label: 'F maj' },
-          { keys: ['e/4', 'g/4', 'c/5'], dur: 'h', label: 'C maj' },
-        ],
+        notes: [{ keys: ['f/4', 'a/4', 'c/5'], dur: 'h', label: 'F maj' }, { keys: ['e/4', 'g/4', 'c/5'], dur: 'h', label: 'C maj' }],
       });
+      const g = state.primerBlindGuess;
       ctrlEl.innerHTML = `
-        <button type="button" class="btn spruce sm" id="pd-cad-c">♪ In C Major (IV → I Plagal)</button>
-        <button type="button" class="btn outline sm" id="pd-cad-f">♪ In F Major (I → V Imperfect)</button>`;
-      document.getElementById('pd-cad-c').onclick = () => PIANO.playProgression([[48, 55, 60, 64], [53, 57, 60, 65], [48, 55, 60, 64]], 0.92);
-      document.getElementById('pd-cad-f').onclick = () => PIANO.playProgression([[58, 62, 65, 70], [53, 57, 60, 65], [48, 55, 60, 64]], 0.92);
+        <button type="button" class="btn outline sm" id="pd-cad-a">♪ Play Phrase A</button>
+        <button type="button" class="btn outline sm" id="pd-cad-b">♪ Play Phrase B</button>
+        <button type="button" class="btn ${g === 'A' ? 'spruce' : 'outline'} sm" id="pd-ga">Phrase A sounds finished</button>
+        <button type="button" class="btn ${g === 'B' ? 'coral' : 'outline'} sm" id="pd-gb">Phrase B sounds finished</button>`;
+      if (extraEl && g) {
+        extraEl.innerHTML = `
+          <div class="mir-status ${g === 'A' ? 'ok' : 'warn'}" style="margin-top:4px;font-size:13px">
+            ${g === 'A'
+              ? '✓ Phrase A = C Major (IV → I Plagal, home). Phrase B = F Major (I → V Imperfect, suspended) — identical last two chords!'
+              : 'Listen again: Phrase A resolves home in C Major (IV → I Plagal), while Phrase B hangs on the dominant in F Major (I → V Imperfect).'}
+          </div>`;
+      }
+      document.getElementById('pd-cad-a').onclick = () => PIANO.playProgression([[48, 55, 60, 64], [53, 57, 60, 65], [48, 55, 60, 64]], 0.92);
+      document.getElementById('pd-cad-b').onclick = () => PIANO.playProgression([[58, 62, 65, 70], [53, 57, 60, 65], [48, 55, 60, 64]], 0.92);
+      document.getElementById('pd-ga').onclick = () => { state.primerBlindGuess = 'A'; mountPrimerDemo(primer); };
+      document.getElementById('pd-gb').onclick = () => { state.primerBlindGuess = 'B'; mountPrimerDemo(primer); };
     } else if (primer.demoType === 'morendo') {
       STAFF.renderScore(staffEl, {
         clef: 'treble', scale: 1.12, barWidth: 245, height: 112,
-        notes: [
-          { keys: ['a/4'], dur: 'q' }, { keys: ['g/4'], dur: 'q' },
-          { keys: ['f/4'], dur: 'q' }, { keys: ['e/4'], dur: 'q' },
-        ],
+        notes: [{ keys: ['a/4'], dur: 'q' }, { keys: ['g/4'], dur: 'q' }, { keys: ['f/4'], dur: 'q' }, { keys: ['e/4'], dur: 'q' }],
       });
       ctrlEl.innerHTML = `
-        <button type="button" class="btn outline sm" id="pd-plain">♪ Plain (steady)</button>
-        <button type="button" class="btn spruce sm" id="pd-mor">♪ Morendo (dying away)</button>`;
-      document.getElementById('pd-plain').onclick = () => PIANO.playMorendo(false);
-      document.getElementById('pd-mor').onclick = () => PIANO.playMorendo(true);
+        <button type="button" class="btn outline sm" id="pd-plain">♪ Plain</button>
+        <button type="button" class="btn spruce sm" id="pd-mor">♪ Morendo</button>
+        <button type="button" class="btn outline sm" id="pd-str">♪ Stringendo</button>
+        <button type="button" class="btn outline sm" id="pd-stac">♪ Staccato</button>`;
+      document.getElementById('pd-plain').onclick = () => PIANO.playTermDemo('plain');
+      document.getElementById('pd-mor').onclick = () => PIANO.playTermDemo('morendo');
+      document.getElementById('pd-str').onclick = () => PIANO.playTermDemo('stringendo');
+      document.getElementById('pd-stac').onclick = () => PIANO.playTermDemo('staccato');
     } else {
       STAFF.renderScore(staffEl, {
         clef: 'treble', keySig: 'G', timeSig: '3/4', scale: 1.05, barWidth: 135, height: 112,
         bars: DATA.CONTEXT_SCORE.bars.slice(0, 2),
       });
-      ctrlEl.innerHTML = `<button type="button" class="btn spruce sm" id="pd-ctx">♪ Hear Bars 1–4 (G Major Allegretto)</button>`;
+      ctrlEl.innerHTML = `<button type="button" class="btn spruce sm" id="pd-ctx">♪ Hear Bars 1–4 (Allegretto)</button>`;
       document.getElementById('pd-ctx').onclick = () => PIANO.playNotes([74, 71, 72, 74, 76, 74, 72, 69, 71, 72, 71], 0.34);
     }
   }
 
-  // ===================== QUIET EXAM WORKBENCH =====================
+  // ===================== QUIET EXAM WORKBENCH (SHUFFLED OPTIONS, ZERO SPOILERS) =====================
   function renderExam() {
     const ex = state.exam;
     if (!ex) { state.view = 'landing'; renderLanding(); return; }
@@ -1041,7 +1089,7 @@
     const totalMarks = ex.groupIds.reduce((s, id) => s + (getGroup(id)?.items.length || 0), 0);
     const answeredMarks = Object.keys(ex.answers).length;
     const isFlagged = !!ex.flags[group.id];
-    const modeTitle = ex.title || (ex.mode === 'quick' ? '15-Min Quick Diagnostic' : 'Full 75-Mark Mock · Paper #1');
+    const modeTitle = ex.title || (ex.mode === 'quick' ? '15-Min Quick Diagnostic' : 'Full 75-Mark Mock');
     const ctxPaper = getPaper(group._paperId || ex.paperId || 'paper1');
 
     $app.innerHTML = `
@@ -1064,10 +1112,7 @@
           </div>
         </div>
 
-        ${ex.timeNotice ? `
-          <div class="exam-notice">
-            Time is up for this timed sitting. You can finish checking your current answer or submit your paper now.
-          </div>` : ''}
+        ${ex.timeNotice ? `<div class="exam-notice">Time is up for this sitting. Finish checking or submit your paper now.</div>` : ''}
 
         <div class="exam-layout ${ex.mapOpen ? 'map-open' : ''}">
           <article class="q-card">
@@ -1080,7 +1125,7 @@
 
             ${group.contextScore ? `
               <div class="score-box">
-                <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">${esc(ctxPaper.contextLabel || 'Bars 1–4 · Allegretto')}</div>
+                <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:4px">${esc(ctxPaper.contextLabel || 'Bars 1–4')}</div>
                 <div id="ctx-score-1"></div>
                 <div style="font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 4px">Bars 5–8</div>
                 <div id="ctx-score-2"></div>
@@ -1089,7 +1134,8 @@
             <div class="sub-list">
               ${group.items.map((it, iIdx) => {
                 const picked = ex.answers[it.id] || '';
-                const colsCls = it.opts.length === 3 ? 'cols-3' : (it.opts.length === 2 ? '' : '');
+                const dispOpts = getShuffledOpts(it, ex.seed);
+                const colsCls = dispOpts.length === 3 ? 'cols-3' : '';
                 return `
                   <div class="sub-item" data-item-id="${it.id}">
                     <div class="sub-label">
@@ -1098,7 +1144,7 @@
                     </div>
                     ${it.score ? `<div class="score-box"><div id="item-score-${it.id}"></div></div>` : ''}
                     <div class="opt-grid ${colsCls}" role="radiogroup" aria-label="${esc(it.prompt)}">
-                      ${it.opts.map((opt, oIdx) => {
+                      ${dispOpts.map((opt, oIdx) => {
                         const sel = picked === opt;
                         return `
                           <button type="button" role="radio" aria-checked="${sel}" class="opt-btn ${sel ? 'selected' : ''}" data-pick-item="${it.id}" data-pick-val="${esc(opt)}">
@@ -1130,69 +1176,48 @@
         </div>
 
         <div style="margin-top:12px;font-size:12.5px;color:var(--muted);text-align:center">
-          Keyboard shortcuts: <strong>1–4</strong> pick answer · <strong>← / →</strong> move · <strong>F</strong> flag · Chinese study notes unlock automatically in Post-Exam Review.
+          Keyboard shortcuts: <strong>1–4</strong> pick answer · <strong>← / →</strong> move · <strong>F</strong> flag · Study notes &amp; audio unlock after submission.
         </div>
       </div>
     `;
 
-    // Render VexFlow staves
     if (group.contextScore) {
       STAFF.renderScore(document.getElementById('ctx-score-1'), ctxPaper.contextScore || DATA.CONTEXT_SCORE);
       STAFF.renderScore(document.getElementById('ctx-score-2'), ctxPaper.contextScore2 || DATA.CONTEXT_SCORE_2);
     }
     group.items.forEach((it) => {
-      if (it.score) {
-        STAFF.renderScore(document.getElementById('item-score-' + it.id), it.score);
-      }
+      if (it.score) STAFF.renderScore(document.getElementById('item-score-' + it.id), it.score);
     });
 
-    // Bind options (strict neutral charcoal selection)
     $app.querySelectorAll('[data-pick-item]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const iid = btn.getAttribute('data-pick-item');
-        const val = btn.getAttribute('data-pick-val');
-        ex.answers[iid] = val;
+        ex.answers[btn.getAttribute('data-pick-item')] = btn.getAttribute('data-pick-val');
         saveSession();
         renderExam();
       });
     });
 
     document.getElementById('btn-flag').onclick = () => {
-      if (ex.flags[group.id]) delete ex.flags[group.id];
-      else ex.flags[group.id] = true;
-      saveSession();
-      renderExam();
+      if (ex.flags[group.id]) delete ex.flags[group.id]; else ex.flags[group.id] = true;
+      saveSession(); renderExam();
     };
     document.getElementById('btn-prev').onclick = () => {
       if (ex.idx > 0) { ex.idx -= 1; saveSession(); renderExam(); window.scrollTo({ top: 0 }); }
     };
     const nextBtn = document.getElementById('btn-next');
-    if (nextBtn) {
-      nextBtn.onclick = () => {
-        if (ex.idx < totalGroups - 1) { ex.idx += 1; saveSession(); renderExam(); window.scrollTo({ top: 0 }); }
-      };
-    }
+    if (nextBtn) nextBtn.onclick = () => {
+      if (ex.idx < totalGroups - 1) { ex.idx += 1; saveSession(); renderExam(); window.scrollTo({ top: 0 }); }
+    };
     const subBtn = document.getElementById('btn-submit-open');
     if (subBtn) subBtn.onclick = openSubmitModal;
-
-    document.getElementById('btn-map-toggle').onclick = () => {
-      ex.mapOpen = !ex.mapOpen;
-      renderExam();
-    };
-    document.getElementById('btn-save-exit').onclick = () => {
-      saveSession();
-      stopTimer();
-      state.view = 'landing';
-      render();
-    };
+    document.getElementById('btn-map-toggle').onclick = () => { ex.mapOpen = !ex.mapOpen; renderExam(); };
+    document.getElementById('btn-save-exit').onclick = () => { saveSession(); stopTimer(); state.view = 'landing'; render(); };
 
     if (ex.mapOpen) {
       $app.querySelectorAll('[data-jump-idx]').forEach((btn) => {
         btn.addEventListener('click', () => {
           ex.idx = Number(btn.getAttribute('data-jump-idx')) || 0;
-          saveSession();
-          renderExam();
-          window.scrollTo({ top: 0 });
+          saveSession(); renderExam(); window.scrollTo({ top: 0 });
         });
       });
       const mapSub = document.getElementById('btn-map-submit');
@@ -1217,10 +1242,7 @@
             return `<button type="button" class="${cls}" data-jump-idx="${idx}" title="Group ${idx + 1} (${answered}/${g.items.length})">${idx + 1}</button>`;
           }).join('')}
         </div>
-        <div class="qmap-legend">
-          <span>■ Answered</span>
-          <span>● Flagged</span>
-        </div>
+        <div class="qmap-legend"><span>■ Answered</span><span>● Flagged</span></div>
         <div style="margin-top:14px">
           <button type="button" class="btn gold sm" style="width:100%" id="btn-map-submit">Submit Paper</button>
         </div>
@@ -1238,12 +1260,12 @@
     $modalRoot.innerHTML = `
       <div class="modal-backdrop" id="modal-bg">
         <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="sub-title">
-          <div class="eyebrow">Submit Paper for Marking</div>
-          <h3 id="sub-title" style="font-family:var(--f-serif);font-size:25px">Ready to mark your paper?</h3>
+          <div class="eyebrow">Submit for Marking</div>
+          <h3 id="sub-title" style="font-family:var(--f-serif);font-size:25px">Ready to mark your answers?</h3>
           <div style="display:grid;gap:6px;font-size:15px" class="tnum">
             <div>Answered: <strong>${answeredMarks} / ${totalMarks} marks</strong></div>
             ${unanswered > 0 ? `<div style="color:var(--coral);font-weight:700">Unanswered: ${unanswered} ${unanswered === 1 ? 'mark' : 'marks'} remaining</div>` : `<div style="color:var(--good);font-weight:700">All questions answered ✓</div>`}
-            ${flaggedIds.length > 0 ? `<div style="color:#8A5A12;font-weight:700">Flagged for review: ${flaggedIds.length} ${flaggedIds.length === 1 ? 'group' : 'groups'}</div>` : ''}
+            ${flaggedIds.length > 0 ? `<div style="color:#8A5A12;font-weight:700">Flagged for review: ${flaggedIds.length}</div>` : ''}
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
             <button type="button" class="btn spruce" id="sub-confirm">Submit &amp; Mark Now</button>
@@ -1256,7 +1278,7 @@
     document.getElementById('modal-bg').onclick = (e) => { if (e.target.id === 'modal-bg') closeModal(); };
   }
 
-  // Keyboard shortcuts during exam
+  // Keyboard shortcuts during exam (matches shuffled displayed order!)
   window.addEventListener('keydown', (e) => {
     if (state.view !== 'exam' || !state.exam || $modalRoot.innerHTML) return;
     const tag = (e.target && e.target.tagName) || '';
@@ -1271,36 +1293,44 @@
       e.preventDefault(); ex.idx -= 1; saveSession(); renderExam(); window.scrollTo({ top: 0 });
     } else if (e.key.toLowerCase() === 'f') {
       e.preventDefault();
-      if (ex.flags[group.id]) delete ex.flags[group.id];
-      else ex.flags[group.id] = true;
+      if (ex.flags[group.id]) delete ex.flags[group.id]; else ex.flags[group.id] = true;
       saveSession(); renderExam();
     } else if (/^[1-4]$/.test(e.key)) {
       const idx = Number(e.key) - 1;
       const targetItem = group.items.find((it) => !ex.answers[it.id]) || group.items[0];
-      if (targetItem && targetItem.opts[idx]) {
-        e.preventDefault();
-        ex.answers[targetItem.id] = targetItem.opts[idx];
-        saveSession(); renderExam();
+      if (targetItem) {
+        const disp = getShuffledOpts(targetItem, ex.seed);
+        if (disp[idx]) {
+          e.preventDefault();
+          ex.answers[targetItem.id] = disp[idx];
+          saveSession(); renderExam();
+        }
       }
     }
   });
 
-  // ===================== RESULT & DIAGNOSIS VIEW =====================
+  // ===================== RESULT & PERSONAL RECOVERY PLAN =====================
   function renderResult() {
     const res = state.result;
     if (!res) { state.view = 'landing'; renderLanding(); return; }
 
     const isQuick = res.mode === 'quick';
     const isDrill = res.mode === 'drill';
-    const pctWidth = Math.round((res.score75 / 75) * 100);
     const missedCount = res.rawTotal - res.rawEarned;
     const paid = hasTheoryPaid();
+    const mastery = readMastery();
     const curPaper = getPaper(res.paperId || 'paper1');
     const nextPaper = ALL_PAPERS.find((p) => p.num === (curPaper.num + 1));
 
-    // Restrained Basso rule (PDF P18): ONLY >= 50 on warm paper; NEVER on < 50 / 49!
     let milestoneHtml = '';
-    if (res.score75 >= 50) {
+    if (isDrill) {
+      milestoneHtml = `
+        <div class="rule-box" style="border-left:4px solid ${res.accuracyPct >= 67 ? 'var(--good)' : 'var(--coral)'}">
+          <strong class="tnum">${res.accuracyPct}% drill accuracy (${res.rawEarned}/${res.rawTotal} marks).</strong>
+          Training drills are scored by accuracy independently from 75-mark mocks and do not alter your timed mock scores.
+          ${state.zh ? `<div style="margin-top:4px;color:var(--muted)">专项练习按正确率独立计分（不混用 75 分模考及格刻度，也不会覆盖模考成绩）。</div>` : ''}
+        </div>`;
+    } else if (res.score75 >= 50) {
       const q = DATA.BASSO_QUIPS[res.band.key];
       const imgSrc = res.score75 >= 65 ? '/img/party.png' : '/img/wave.png';
       milestoneHtml = `
@@ -1311,23 +1341,29 @@
             ${state.zh ? `<small>${esc(q.zh)}</small>` : ''}
           </div>
         </div>`;
-    } else if (isDrill) {
-      const pctNow = res.rawTotal > 0 ? Math.round((res.rawEarned / res.rawTotal) * 100) : 0;
-      milestoneHtml = `
-        <div class="rule-box" style="border-left:4px solid var(--coral)">
-          <strong class="tnum">${pctNow}% accuracy on this drill (exam Pass benchmark: 67%).</strong>
-          Review the missed rules below, then re-run this section drill to lock in the pattern.
-          ${state.zh ? `<div style="margin-top:4px;color:var(--muted)">本专项正确率 ${pctNow}%（英皇及格基准线为 67%）。先复盘下方错题规则，再刷一轮即可巩固。</div>` : ''}
-        </div>`;
     } else {
       const gap = 50 - res.score75;
       milestoneHtml = `
         <div class="rule-box" style="border-left:4px solid var(--coral)">
           <strong class="tnum">${gap} ${gap === 1 ? 'mark' : 'marks'} from Pass (50 / 75).</strong>
-          Focus on the top missed rules below first — recovering 1 or 2 systematic patterns (such as transposition direction or compound intervals) is the fastest path over 50.
-          ${state.zh ? `<div style="margin-top:4px;color:var(--muted)">距离及格线（50/75）还差 ${gap} 分。先复盘下方最薄弱的 3 个失分点，修掉系统性规则漏洞提分最快。</div>` : ''}
+          Your original sitting stays recorded at ${res.score75}/75. Work through the grouped mistakes below first, then verify with an unseen check before retaking a mock.
+          ${state.zh ? `<div style="margin-top:4px;color:var(--muted)">本次独立模考原始成绩为 ${res.score75}/75（距 50 分及格差 ${gap} 分）。先按下方错因计划亲手改谱，再做陌生题检验，下一次独立模考过线才记作正式过线。</div>` : ''}
         </div>`;
     }
+
+    const nextStepTitle = missedCount === 0
+      ? (isQuick ? 'Clean sweep — test your stamina on a full 75-mark paper' : 'Clean sweep on this sitting!')
+      : (isQuick ? `Work on your next ${Math.min(4, missedCount)} marks` : (paid && nextPaper ? `Continue to ${nextPaper.title}` : 'Turn your mistakes into a targeted study plan'));
+
+    const nextStepBody = missedCount === 0
+      ? (isQuick
+        ? 'You answered every single diagnostic question right with zero missed marks. Sit the full 2-hour 75-mark Paper #1 to verify endurance and full-syllabus depth.'
+        : 'Zero missed marks on this sitting. Keep sharp across the remaining unspoiled 75-mark mock papers.')
+      : (isQuick
+        ? `You missed ${missedCount} mark${missedCount > 1 ? 's' : ''} across ${res.errorPlan.length} recurring pattern${res.errorPlan.length > 1 ? 's' : ''}. Fix them by hand in Review first, then sit the full 75-mark Paper #1 or unlock the £39 Mastery Pack.`
+        : (paid
+          ? 'Your Mastery Pack is unlocked — fix missed patterns in Review, then sit the next unspoiled 75-mark paper.'
+          : `You lost ${missedCount} mark${missedCount > 1 ? 's' : ''} across ${res.errorPlan.length} mistake pattern${res.errorPlan.length > 1 ? 's' : ''}. Unlock the £39 Mastery Pack for all 5 unspoiled papers and independent section drills.`));
 
     $app.innerHTML = `
       <section class="res-hero">
@@ -1335,33 +1371,41 @@
           <div>
             <div class="eyebrow">${isQuick ? '15-Minute Quick Diagnostic · Weighted Estimate' : esc(res.title)}</div>
             <div class="res-score tnum">
-              ${isDrill ? `${res.rawEarned} <span style="font-size:0.46em;color:var(--muted);font-weight:400">/ ${res.rawTotal} marks</span>` : `${res.score75} <span style="font-size:0.46em;color:var(--muted);font-weight:400">/ 75</span>`}
+              ${isDrill
+                ? `${res.accuracyPct}% <span style="font-size:0.44em;color:var(--muted);font-weight:400">(${res.rawEarned}/${res.rawTotal} marks)</span>`
+                : `${res.score75} <span style="font-size:0.46em;color:var(--muted);font-weight:400">/ 75</span>`}
             </div>
             <div style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
               <span class="res-band ${res.band.cls}">${esc(res.band.label)}${state.zh ? ' · ' + esc(res.band.zh) : ''}</span>
               <span style="font-size:14px;color:var(--muted)" class="tnum">
-                ${isQuick ? `Raw ${res.rawEarned}/${res.rawTotal} marks · ` : ''}Time ${fmtTime(res.elapsedSec)}
+                ${isQuick ? `Raw ${res.rawEarned}/${res.rawTotal} marks (weighted ${res.weightedExact}/75) · ` : ''}Time ${fmtTime(res.elapsedSec)}
               </span>
             </div>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button type="button" class="btn spruce" id="btn-go-review">
-              ${missedCount > 0 ? `Review ${missedCount} Missed &amp; Make It Right →` : 'Inspect Full Paper Review →'}
+              ${missedCount > 0 ? `Work on My ${missedCount} Missed Marks →` : 'Inspect Full Review & Demos →'}
             </button>
           </div>
         </div>
 
-        ${isQuick ? `<div style="font-size:13.5px;color:var(--muted)">Note: Quick Diagnostic scores are weighted across all 7 syllabus sections (0–75 estimate only) and do not certify an exam Pass. Sit the full 75-mark mock to verify endurance and pacing.</div>` : ''}
-
-        <!-- THRESHOLD RULER: 0 - 50 - 60 - 65 - 75 -->
-        <div class="ruler" aria-label="Score threshold ruler">
-          <span class="ruler-mark tnum" style="left:66.67%">50 Pass</span>
-          <span class="ruler-mark tnum" style="left:80%">60 Merit</span>
-          <span class="ruler-mark tnum" style="left:86.67%">65 Dist.</span>
-          <div class="ruler-track">
-            <div class="ruler-fill ${res.band.cls}" style="width:${pctWidth}%"></div>
-          </div>
+        <div class="mastery-pills tnum">
+          <span>${isDrill ? `Drill sitting: ${res.rawEarned}/${res.rawTotal}` : `Original sitting: ${res.score75}/75`}</span>
+          <span class="good">Fixed by hand: ${mastery.fixedByHand.length}</span>
+          <span class="good">Unseen checks passed: ${mastery.unseenPassed.length}</span>
         </div>
+
+        ${isQuick ? `<div style="font-size:13.5px;color:var(--muted)">Estimate formula: each section’s raw accuracy × official section weight, summed and rounded once (${res.weightedExact} → ${res.score75}/75). Estimate only — does not certify a Pass.</div>` : ''}
+
+        ${!isDrill ? `
+          <div class="ruler" aria-label="Score threshold ruler">
+            <span class="ruler-mark tnum" style="left:66.67%">50 Pass</span>
+            <span class="ruler-mark tnum" style="left:80%">60 Merit</span>
+            <span class="ruler-mark tnum" style="left:86.67%">65 Dist.</span>
+            <div class="ruler-track">
+              <div class="ruler-fill ${res.band.cls}" style="width:${Math.round((res.score75 / 75) * 100)}%"></div>
+            </div>
+          </div>` : ''}
 
         ${milestoneHtml}
       </section>
@@ -1380,42 +1424,41 @@
                     <strong>${sb.sec.id}. ${esc(sb.sec.name)}</strong>
                     ${state.zh ? `<span style="display:block;font-size:12px;color:var(--muted)">${esc(sb.sec.zh)}</span>` : ''}
                   </div>
-                  <div class="sec-bar-track">
-                    <div class="sec-bar-fill ${barCls}" style="width:${sb.pct}%"></div>
-                  </div>
-                  <div class="tnum" style="text-align:right;font-weight:700">${sb.earned}/${sb.possible}</div>
+                  <div class="sec-bar-track"><div class="sec-bar-fill ${barCls}" style="width:${sb.pct}%"></div></div>
+                  <div class="tnum" style="text-align:right;font-weight:700">${sb.earned}/${sb.possible}${isQuick ? ` <span style="font-size:11.5px;color:var(--muted)">(${sb.estSec}/${sb.sec.max})</span>` : ''}</div>
                 </div>`;
             }).join('')}
           </div>
         </div>
       </section>
 
-      <!-- TOP 3 MARKS TO RECOVER FIRST -->
-      ${res.topRecover.length ? `
+      <!-- PERSONAL ERROR-GROUPED RECOVERY PLAN (REPORT PAGE 7) -->
+      ${res.errorPlan.length ? `
         <section class="section">
           <div class="card">
-            <div class="eyebrow">Priority Fix List</div>
-            <h2 style="font-family:var(--f-serif);font-size:25px;margin:4px 0 14px">Top ${res.topRecover.length} marks to recover first</h2>
-            <div style="display:grid;gap:12px">
-              ${res.topRecover.map((entry, idx) => {
-                const sec = getSection(entry.group.sec);
-                return `
-                  <div class="rule-box" style="border-left:4px solid var(--coral)">
-                    <div style="font-size:12px;font-weight:700;color:var(--coral);text-transform:uppercase;letter-spacing:0.08em">
-                      Priority #${idx + 1} · Section 0${sec.id} ${esc(sec.name)}
-                    </div>
-                    <div style="font-weight:700;margin-top:3px">${esc(entry.item.prompt)}</div>
-                    <div style="font-size:14px;color:var(--muted);margin-top:4px">
-                      Your answer: <strong style="color:var(--coral)">${esc(entry.userAns || 'Skipped')}</strong> ·
-                      Correct: <strong style="color:var(--good)">${esc(entry.item.ans)}</strong>
-                    </div>
-                    <div style="margin-top:6px;font-size:14px">${esc(entry.item.rule)}</div>
-                    ${state.zh && entry.item.zhRule ? `<div class="zh-note">${esc(entry.item.zhRule)}</div>` : ''}
-                  </div>`;
-              }).join('')}
+            <div class="eyebrow">Personal Recovery Plan · Grouped by Mistake Type</div>
+            <h2 style="font-family:var(--f-serif);font-size:25px;margin:4px 0 14px">You lost ${missedCount} ${missedCount === 1 ? 'mark' : 'marks'} across ${res.errorPlan.length} ${res.errorPlan.length === 1 ? 'pattern' : 'patterns'}</h2>
+            <div style="overflow-x:auto">
+              <table class="plan-table">
+                <thead>
+                  <tr><th>Error Pattern</th><th>Marks Lost</th><th>Est. Time</th><th>Next Action</th></tr>
+                </thead>
+                <tbody>
+                  ${res.errorPlan.map((eb) => {
+                    const meta = DRILLS.ERROR_LABELS[eb.tag] || { en: eb.tag, zh: eb.tag, mins: 3, next: 'Review rule and retry unseen check' };
+                    return `
+                      <tr>
+                        <td><strong>${esc(meta.en)}</strong>${state.zh ? `<div style="font-size:12.5px;color:var(--muted)">${esc(meta.zh)}</div>` : ''}</td>
+                        <td class="tnum" style="color:var(--coral);font-weight:700">-${eb.lostMarks}</td>
+                        <td class="tnum">~${meta.mins} min</td>
+                        <td style="color:var(--muted)">${esc(meta.next)}</td>
+                      </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
             </div>
             <div style="margin-top:16px">
-              <button type="button" class="btn spruce" id="btn-fix-now">Open Interactive Make It Right Review →</button>
+              <button type="button" class="btn spruce" id="btn-fix-now">Work on My Next ${Math.min(4, missedCount)} Marks (Interactive Review) →</button>
             </div>
           </div>
         </section>` : ''}
@@ -1425,8 +1468,8 @@
         <div class="grid-2">
           <div class="card">
             <div class="eyebrow">For Parents &amp; Teachers</div>
-            <h3 style="font-family:var(--f-serif);font-size:23px;margin:4px 0 8px">Save or share this diagnostic report</h3>
-            <p style="font-size:14.5px;color:var(--muted)">Export a clean 1080×1280 study scorecard showing all 7 ABRSM sections and priority revision targets — ready for WhatsApp, WeChat, or lesson prep.</p>
+            <h3 style="font-family:var(--f-serif);font-size:23px;margin:4px 0 8px">Save or share this study report</h3>
+            <p style="font-size:14.5px;color:var(--muted)">Exports your original score, hands-on fixes, unseen check count, and 7-section breakdown as a 1080×1280 PNG card.</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
               <button type="button" class="btn spruce sm" id="btn-png">Download Report Card (PNG)</button>
               <button type="button" class="btn outline sm" id="btn-wa">Share via WhatsApp</button>
@@ -1437,23 +1480,15 @@
 
           <div class="card spruce-border">
             <div class="eyebrow">Next Step</div>
-            <h3 style="font-family:var(--f-serif);font-size:23px;margin:4px 0 8px">
-              ${isQuick ? 'Ready for the full 75-mark exam?' : (paid && nextPaper ? `Continue to ${nextPaper.title}` : 'Keep sharpening across all 5 full papers')}
-            </h3>
-            <p style="font-size:14.5px;color:var(--muted)">
-              ${isQuick
-                ? 'Your 15-minute diagnostic flagged your weakest sections. Sit the full 2-hour 75-mark Paper #1 free, or unlock the £39 Mastery Pack (Papers #1–#5 + 7 Section Drills).'
-                : (paid
-                  ? 'Your Mastery Pack is active — sit the next 75-mark paper or jump straight into targeted section drills.'
-                  : 'Paper #1 is marked. Unlock the Grade 5 Complete Exam Mastery Pack (£39 one-time, 6 months access) for Papers #2–#5 and all 7 cross-paper section drills.')}
-            </p>
+            <h3 style="font-family:var(--f-serif);font-size:23px;margin:4px 0 8px">${esc(nextStepTitle)}</h3>
+            <p style="font-size:14.5px;color:var(--muted)">${esc(nextStepBody)}</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
               ${isQuick
                 ? `<button type="button" class="btn spruce sm" id="btn-res-full">Sit Full 75-Mark Paper #1</button>`
-                : (paid && nextPaper
+                : (paid && nextPaper && !isDrill
                   ? `<button type="button" class="btn spruce sm" id="btn-res-nextp">Start Paper #${nextPaper.num} →</button>`
-                  : `<button type="button" class="btn outline sm" id="btn-res-retake">Retake Paper #${curPaper.num}</button>`)}
-              ${paid ? `<button type="button" class="btn outline sm" id="btn-res-lib">Back to 5-Paper Library</button>` : `<button type="button" class="btn gold sm" id="btn-res-buy">Unlock Mastery Pack · £39</button>`}
+                  : `<button type="button" class="btn outline sm" id="btn-res-retake">${isDrill ? 'Retry Drill' : 'Retake Paper #' + curPaper.num}</button>`)}
+              ${paid ? `<button type="button" class="btn outline sm" id="btn-res-lib">5-Paper Library</button>` : `<button type="button" class="btn gold sm" id="btn-res-buy">Unlock Mastery Pack · £39</button>`}
             </div>
           </div>
         </div>
@@ -1473,31 +1508,31 @@
     const nextPBtn = document.getElementById('btn-res-nextp');
     if (nextPBtn && nextPaper) nextPBtn.onclick = () => startExam('full', null, nextPaper.id);
     const retBtn = document.getElementById('btn-res-retake');
-    if (retBtn) retBtn.onclick = () => startExam('full', null, curPaper.id);
+    if (retBtn) retBtn.onclick = () => isDrill ? startExam('drill', null, null, res.drillSecId) : startExam('full', null, curPaper.id);
     const libBtn = document.getElementById('btn-res-lib');
     if (libBtn) libBtn.onclick = () => { state.view = 'landing'; render(); window.scrollTo({ top: 0 }); };
   }
 
   function buildShareText(res) {
-    const modeLbl = res.mode === 'quick' ? '15-Min Diagnostic (Est.)' : 'Full 75-Mark Mock (Paper #1)';
+    const mastery = readMastery();
+    const scoreLine = res.mode === 'drill'
+      ? `${res.title}: ${res.accuracyPct}% (${res.rawEarned}/${res.rawTotal} marks)`
+      : `${res.title}: ${res.score75}/75 (${res.band.label})`;
     const lines = [
-      `Dottino · ABRSM Grade 5 Music Theory`,
-      `${modeLbl}: ${res.score75}/75 (${res.band.label})`,
+      'Dottino · ABRSM Grade 5 Music Theory',
+      scoreLine,
+      `Hands-on fixes: ${mastery.fixedByHand.length} · Unseen checks passed: ${mastery.unseenPassed.length}`,
       '',
       ...res.sectionBreakdown.map((sb) => `${sb.sec.id}. ${sb.sec.name}: ${sb.earned}/${sb.possible}`),
+      '',
+      'Try free at https://dottino.app/theory/',
     ];
-    if (res.topRecover.length) {
-      lines.push('', 'Priority fixes:');
-      res.topRecover.forEach((m, i) => lines.push(`${i + 1}) ${m.item.ans} — ${m.item.rule}`));
-    }
-    lines.push('', 'Try free at https://dottino.app/theory/');
     return lines.join('\n');
   }
 
   function shareWhatsApp(res) {
     TRACK.send('report/whatsapp', 'theory share whatsapp');
-    const url = 'https://wa.me/?text=' + encodeURIComponent(buildShareText(res));
-    window.open(url, '_blank', 'noopener');
+    window.open('https://wa.me/?text=' + encodeURIComponent(buildShareText(res)), '_blank', 'noopener');
   }
 
   function copySummary(res) {
@@ -1505,30 +1540,20 @@
     const txt = buildShareText(res);
     const fb = document.getElementById('share-feedback');
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(() => {
-        if (fb) fb.textContent = 'Summary copied to clipboard ✓';
-      });
-    } else {
-      const ta = document.createElement('textarea');
-      ta.value = txt; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); if (fb) fb.textContent = 'Summary copied ✓'; } catch (e) {}
-      document.body.removeChild(ta);
+      navigator.clipboard.writeText(txt).then(() => { if (fb) fb.textContent = 'Summary copied to clipboard ✓'; });
     }
   }
 
-  // 1080x1280 Publication-Grade Parent/Teacher PNG Report Card
   function downloadReportPng(res) {
     TRACK.send('report/save', 'theory save png report');
+    const mastery = readMastery();
     const W = 1080, H = 1280;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const ctx = c.getContext('2d');
 
-    // Warm paper background
     ctx.fillStyle = '#F6F2E9';
     ctx.fillRect(0, 0, W, H);
-
-    // Oxford Spruce top header band
     ctx.fillStyle = '#103F35';
     ctx.fillRect(0, 0, W, 290);
 
@@ -1537,92 +1562,79 @@
     ctx.fillText('DOTTINO · ABRSM GRADE 5 MUSIC THEORY', 68, 80);
 
     ctx.fillStyle = '#FFFDF9';
-    ctx.font = '600 56px "Newsreader", Georgia, serif';
-    ctx.fillText(res.mode === 'quick' ? '15-Min Diagnostic Report' : '75-Mark Mock Report', 68, 154);
+    ctx.font = '600 50px "Newsreader", Georgia, serif';
+    ctx.fillText(res.title.slice(0, 34), 68, 154);
 
     ctx.fillStyle = 'rgba(255,253,249,0.78)';
-    ctx.font = '400 24px "Atkinson Hyperlegible", sans-serif';
-    ctx.fillText(`Paper #1 · ${res.dateStr} · Time ${fmtTime(res.elapsedSec)}`, 68, 206);
+    ctx.font = '400 22px "Atkinson Hyperlegible", sans-serif';
+    ctx.fillText(`${res.dateStr} · Time ${fmtTime(res.elapsedSec)} · Hand fixes: ${mastery.fixedByHand.length} · Unseen checks: ${mastery.unseenPassed.length}`, 68, 206);
     if (res.mode === 'quick') {
       ctx.fillText('Weighted 0–75 estimate across all 7 syllabus sections (not a certified Pass)', 68, 244);
     }
 
-    // Score card
     ctx.fillStyle = '#FFFDF9';
     roundRect(ctx, 68, 326, W - 136, 178, 22);
     ctx.fill();
-    ctx.strokeStyle = '#DCD4C5';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    ctx.strokeStyle = '#DCD4C5'; ctx.lineWidth = 2; ctx.stroke();
 
     ctx.fillStyle = '#181C1B';
-    ctx.font = 'bold 88px "Newsreader", Georgia, serif';
-    ctx.fillText(`${res.score75} / 75`, 108, 434);
+    ctx.font = 'bold 82px "Newsreader", Georgia, serif';
+    const bigTxt = res.mode === 'drill' ? `${res.accuracyPct}%` : `${res.score75} / 75`;
+    ctx.fillText(bigTxt, 108, 434);
 
-    const bandColor = res.band.key === 'dist' ? '#C88A2B'
-      : (res.band.key === 'merit' ? '#103F35' : (res.band.key === 'pass' ? '#1E7F5C' : '#D94E34'));
+    const bandColor = res.band.key === 'dist' ? '#C88A2B' : (res.band.key === 'merit' || res.band.key === 'dev' ? '#103F35' : (res.band.key === 'pass' || res.band.key === 'secure' ? '#1E7F5C' : '#D94E34'));
     ctx.fillStyle = bandColor;
-    roundRect(ctx, 430, 376, 260, 56, 28);
+    roundRect(ctx, 430, 376, 290, 56, 28);
     ctx.fill();
     ctx.fillStyle = '#FFFDF9';
-    ctx.font = 'bold 28px "Atkinson Hyperlegible", sans-serif';
-    ctx.fillText(res.band.label.toUpperCase(), 462, 414);
+    ctx.font = 'bold 26px "Atkinson Hyperlegible", sans-serif';
+    ctx.fillText(res.band.label.toUpperCase(), 462, 413);
 
     ctx.fillStyle = '#5C6461';
     ctx.font = '400 22px "Atkinson Hyperlegible", sans-serif';
-    ctx.fillText('Pass 50  ·  Merit 60  ·  Distinction 65', 430, 468);
+    ctx.fillText(res.mode === 'drill' ? `Raw: ${res.rawEarned}/${res.rawTotal} marks · Independent Drill` : 'Pass 50  ·  Merit 60  ·  Distinction 65', 430, 468);
 
-    // 7 Section Breakdown
     ctx.fillStyle = '#103F35';
     ctx.font = 'bold 22px "Atkinson Hyperlegible", sans-serif';
-    ctx.fillText('7-SECTION BREAKDOWN', 68, 564);
+    ctx.fillText('SECTION BREAKDOWN', 68, 564);
 
     let y = 610;
     res.sectionBreakdown.forEach((sb) => {
       ctx.fillStyle = '#181C1B';
       ctx.font = 'bold 24px "Atkinson Hyperlegible", sans-serif';
       ctx.fillText(`${sb.sec.id}. ${sb.sec.name}`, 68, y);
-
-      // Bar track
       ctx.fillStyle = '#ECE6DA';
-      roundRect(ctx, 410, y - 20, 480, 22, 11);
-      ctx.fill();
-
-      // Bar fill
+      roundRect(ctx, 410, y - 20, 480, 22, 11); ctx.fill();
       ctx.fillStyle = sb.pct >= 80 ? '#1E7F5C' : (sb.pct >= 60 ? '#C88A2B' : '#D94E34');
-      roundRect(ctx, 410, y - 20, Math.max(14, Math.round(480 * (sb.pct / 100))), 22, 11);
-      ctx.fill();
-
+      roundRect(ctx, 410, y - 20, Math.max(14, Math.round(480 * (sb.pct / 100))), 22, 11); ctx.fill();
       ctx.fillStyle = '#181C1B';
       ctx.font = 'bold 24px "Atkinson Hyperlegible", sans-serif';
       ctx.fillText(`${sb.earned}/${sb.possible}`, 920, y);
       y += 52;
     });
 
-    // Top 3 Marks to Recover
     ctx.fillStyle = '#103F35';
     ctx.font = 'bold 22px "Atkinson Hyperlegible", sans-serif';
-    ctx.fillText('PRIORITY REVISION TARGETS', 68, 1006);
+    ctx.fillText('RECURRING MISTAKE PATTERNS', 68, 1006);
 
     let ry = 1044;
-    if (res.topRecover.length === 0) {
+    if (!res.errorPlan.length) {
       ctx.fillStyle = '#1E7F5C';
       ctx.font = 'bold 26px "Atkinson Hyperlegible", sans-serif';
       ctx.fillText('Clean sweep — zero missed marks on this sitting.', 68, ry + 10);
     } else {
-      res.topRecover.forEach((m, i) => {
+      res.errorPlan.slice(0, 3).forEach((eb, i) => {
+        const meta = DRILLS.ERROR_LABELS[eb.tag] || { en: eb.tag, next: '' };
         ctx.fillStyle = '#181C1B';
         ctx.font = 'bold 22px "Atkinson Hyperlegible", sans-serif';
-        const line1 = `${i + 1}. [Sec ${m.group.sec}] Correct: ${m.item.ans}`;
-        ctx.fillText(line1.slice(0, 68), 68, ry);
+        ctx.fillText(`${i + 1}. ${meta.en} (-${eb.lostMarks} ${eb.lostMarks === 1 ? 'mark' : 'marks'})`, 68, ry);
         ctx.fillStyle = '#5C6461';
         ctx.font = '400 20px "Atkinson Hyperlegible", sans-serif';
-        ctx.fillText(m.item.rule.slice(0, 82) + (m.item.rule.length > 82 ? '…' : ''), 96, ry + 28);
+        ctx.fillText(meta.next, 96, ry + 28);
         ry += 62;
       });
     }
 
-    // Footer
     ctx.strokeStyle = '#DCD4C5';
     ctx.beginPath(); ctx.moveTo(68, 1216); ctx.lineTo(W - 68, 1216); ctx.stroke();
     ctx.fillStyle = '#5C6461';
@@ -1630,7 +1642,7 @@
     ctx.fillText('dottino.app/theory  ·  Independent practice paper (not affiliated with ABRSM)', 68, 1252);
 
     const a = document.createElement('a');
-    a.download = `dottino-grade5-theory-${res.score75}of75.png`;
+    a.download = res.mode === 'drill' ? `dottino-grade5-drill-${res.accuracyPct}pct.png` : `dottino-grade5-theory-${res.score75}of75.png`;
     a.href = c.toDataURL('image/png');
     a.click();
     const fb = document.getElementById('share-feedback');
@@ -1647,7 +1659,7 @@
     ctx.closePath();
   }
 
-  // ===================== POST-EXAM REVIEW & MAKE IT RIGHT =====================
+  // ===================== POST-EXAM REVIEW & HANDS-ON FIXES =====================
   function renderReview() {
     const res = state.result;
     if (!res) { state.view = 'landing'; renderLanding(); return; }
@@ -1656,15 +1668,33 @@
     const flagged = res.allItems.filter((e) => e.flagged);
     const list = state.reviewFilter === 'missed' ? missed
       : (state.reviewFilter === 'flagged' ? flagged : res.allItems);
+    const paid = hasTheoryPaid();
+    const fixedNow = Object.keys(state.sessionFixedIds).length;
+
+    // Contextual £39 Conversion Card right after student completes >= 1 hands-on fix (Report P8)
+    const contextualCta = (!paid && fixedNow > 0 && missed.length > 0) ? `
+      <div class="contextual-upgrade">
+        <div class="eyebrow" style="color:var(--gold-bright)">You just fixed ${fixedNow} ${fixedNow === 1 ? 'mistake' : 'mistakes'} by hand</div>
+        <h3 style="font-family:var(--f-serif);font-size:25px">You lost ${missed.length} ${missed.length === 1 ? 'mark' : 'marks'} across ${res.errorPlan.length} recurring ${res.errorPlan.length === 1 ? 'pattern' : 'patterns'}.</h3>
+        <p style="font-size:14.5px;color:rgba(255,253,249,0.84)">
+          Unlock your complete 5-paper mock library, all 7 independent section training banks, and unseen transfer checks to eliminate every remaining weak spot before exam day.
+        </p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn gold sm" id="rev-buy-ctx">Unlock My Practice Plan · £39 (6 months)</button>
+          <span style="font-size:12.5px;opacity:0.78">One-time payment · 14-day refund</span>
+        </div>
+      </div>` : '';
 
     $app.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <div>
-          <div class="eyebrow">Post-Exam Review &amp; Interactive Fixes</div>
-          <h1 style="font-family:var(--f-serif);font-size:30px">Score: <span class="tnum">${res.score75} / 75</span> (${esc(res.band.label)})</h1>
+          <div class="eyebrow">Post-Exam Review &amp; Hands-On Staff Repair</div>
+          <h1 style="font-family:var(--f-serif);font-size:30px">
+            ${res.mode === 'drill' ? `Accuracy: <span class="tnum">${res.accuracyPct}%</span> (${res.rawEarned}/${res.rawTotal})` : `Score: <span class="tnum">${res.score75} / 75</span> (${esc(res.band.label)})`}
+          </h1>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn outline sm" id="rev-back-res">← Back to Score Summary</button>
+          <button type="button" class="btn outline sm" id="rev-back-res">← Score &amp; Study Plan</button>
           <button type="button" class="btn spruce sm" id="rev-home">Theory Home</button>
         </div>
       </div>
@@ -1675,15 +1705,19 @@
         <button type="button" class="primer-tab ${state.reviewFilter === 'all' ? 'active' : ''}" data-rf="all">All Questions (${res.allItems.length})</button>
       </div>
 
+      ${contextualCta}
+
       ${list.length === 0 ? `
         <div class="card" style="text-align:center;padding:34px">
           <h3 style="font-family:var(--f-serif);font-size:24px">Nothing to fix in this filter</h3>
-          <p style="color:var(--muted);margin-top:6px">Switch to “All Questions” to replay any notation or piano demonstration.</p>
-        </div>` : list.map((entry, idx) => renderReviewCard(entry, idx)).join('')}
+          <p style="color:var(--muted);margin-top:6px">Switch to “All Questions” to explore any interactive staff lab or piano demo.</p>
+        </div>` : list.map((entry) => renderReviewCard(entry)).join('')}
     `;
 
     document.getElementById('rev-back-res').onclick = () => { PIANO && PIANO.stop(); state.view = 'result'; render(); window.scrollTo({ top: 0 }); };
     document.getElementById('rev-home').onclick = () => { PIANO && PIANO.stop(); state.view = 'landing'; render(); window.scrollTo({ top: 0 }); };
+    const ctxBuy = document.getElementById('rev-buy-ctx');
+    if (ctxBuy) ctxBuy.onclick = openMasteryCheckout;
     $app.querySelectorAll('[data-rf]').forEach((btn) => {
       btn.addEventListener('click', () => {
         PIANO && PIANO.stop();
@@ -1692,14 +1726,26 @@
       });
     });
 
-    // Mount VexFlow staves and interactive Make It Right widgets
     list.forEach((entry) => {
       const it = entry.item;
-      if (it.score) {
-        STAFF.renderScore(document.getElementById('rev-score-' + it.id), it.score);
-      }
-      if (it.mir) {
-        mountMirWidget(it);
+      if (it.score) STAFF.renderScore(document.getElementById('rev-score-' + it.id), it.score);
+      if (it.mir && LAB) {
+        LAB.mountLab(document.getElementById('mir-' + it.id), it, {
+          zh: state.zh,
+          mirState: state.mirState,
+          onHandFix: (id) => {
+            recordMastery('fixedByHand', id);
+            const firstInSession = Object.keys(state.sessionFixedIds).length === 0;
+            state.sessionFixedIds[id] = true;
+            TRACK.send('mir/handfix/' + id, 'theory hand fix ' + id);
+            if (firstInSession && !paid) setTimeout(() => renderReview(), 50);
+          },
+          onViewed: (id) => recordMastery('viewedDemo', id),
+          onUnseenPass: (uid) => {
+            recordMastery('unseenPassed', uid);
+            TRACK.send('unseen-pass/' + uid, 'theory unseen pass ' + uid);
+          },
+        });
       }
     });
   }
@@ -1707,9 +1753,12 @@
   function renderReviewCard(entry) {
     const it = entry.item;
     const sec = getSection(entry.group.sec);
-    const trapQuip = (!entry.ok && it.bassoTrap && DATA.BASSO_QUIPS.traps[it.bassoTrap])
-      ? DATA.BASSO_QUIPS.traps[it.bassoTrap]
-      : null;
+
+    // Per-wrong-choice exact diagnostic routing (ONLY fires Basso when trap matches exact choice!)
+    const diag = (!entry.ok && it.diagByChoice && entry.userAns && it.diagByChoice[entry.userAns]) || null;
+    const bassoText = diag && diag.basso
+      ? { en: diag.basso, zh: '' }
+      : (!entry.ok && !it.diagByChoice && it.bassoTrap && DATA.BASSO_QUIPS.traps[it.bassoTrap] ? DATA.BASSO_QUIPS.traps[it.bassoTrap] : null);
 
     return `
       <article class="rev-card ${entry.ok ? 'correct' : 'missed'}">
@@ -1734,174 +1783,28 @@
           </div>
         </div>
 
+        ${diag ? `
+          <div class="diag-callout">
+            <strong>Why your choice missed:</strong> ${esc(diag.msg)}
+            ${state.zh && diag.zh ? `<div style="margin-top:4px;color:var(--muted)">${esc(diag.zh)}</div>` : ''}
+          </div>` : ''}
+
         <div class="rule-box">
           <strong>Exam Rule:</strong> ${esc(it.rule)}
           ${state.zh && it.zhRule ? `<div class="zh-note">${esc(it.zhRule)}</div>` : ''}
         </div>
 
-        ${trapQuip ? `
+        ${bassoText ? `
           <div class="basso-note" style="padding:10px 14px">
             <img src="/img/think.png" alt="Basso" style="width:40px;height:40px">
             <div>
-              <p style="font-size:15.5px">“${esc(trapQuip.en)}”</p>
-              ${state.zh ? `<small>${esc(trapQuip.zh)}</small>` : ''}
+              <p style="font-size:15.5px">“${esc(bassoText.en)}”</p>
+              ${state.zh && bassoText.zh ? `<small>${esc(bassoText.zh)}</small>` : ''}
             </div>
           </div>` : ''}
 
         ${it.mir ? `<div class="mir-box" id="mir-${it.id}"></div>` : ''}
       </article>`;
-  }
-
-  function mountMirWidget(it) {
-    const box = document.getElementById('mir-' + it.id);
-    if (!box || !it.mir) return;
-    const m = it.mir;
-
-    if (m.type === 'enharmonic_tritone') {
-      const mode = state.mirState[it.id] || 'dim5';
-      box.innerHTML = `
-        <div class="mir-head">
-          <span class="mir-tag">Make It Right · Interactive Notation Rewrite</span>
-          <button type="button" class="btn outline sm" id="mir-hear-${it.id}">♪ Hear Same 6 Semitones</button>
-        </div>
-        <div class="score-box"><div id="mir-staff-${it.id}"></div></div>
-        <div class="mir-controls">
-          <button type="button" class="btn ${mode === 'dim5' ? 'coral' : 'outline'} sm" id="mir-gb-${it.id}">Wrong: C3 – G♭3 (Dim 5th)</button>
-          <button type="button" class="btn ${mode === 'aug4' ? 'spruce' : 'outline'} sm" id="mir-fs-${it.id}">Fix to: C3 – F♯3 (Aug 4th ✓)</button>
-        </div>
-        <div class="mir-status ${mode === 'aug4' ? 'ok' : 'warn'}">
-          ${mode === 'aug4'
-            ? '✓ Fixed! C–D–E–F = 4 letters + 6 semitones = Augmented 4th.'
-            : 'Watch the letter count: C–D–E–F–G spans 5 letters, making it a Diminished 5th.'}
-        </div>`;
-      STAFF.renderScore(document.getElementById('mir-staff-' + it.id), {
-        clef: 'bass', scale: 1.25, barWidth: 250, height: 112,
-        notes: [
-          { keys: ['c/3'], dur: 'w', label: 'C3' },
-          {
-            keys: [mode === 'aug4' ? 'f#/3' : 'gb/3'],
-            dur: 'w',
-            color: mode === 'aug4' ? '#1E7F5C' : '#D94E34',
-            label: mode === 'aug4' ? 'F♯3 ✓' : 'G♭3',
-          },
-        ],
-      });
-      document.getElementById('mir-hear-' + it.id).onclick = () => { TRACK.send('mir/tritone'); PIANO.playInterval(m.m1, m.m2); };
-      document.getElementById('mir-gb-' + it.id).onclick = () => { state.mirState[it.id] = 'dim5'; mountMirWidget(it); };
-      document.getElementById('mir-fs-' + it.id).onclick = () => { TRACK.send('mir/tritone-fix'); state.mirState[it.id] = 'aug4'; mountMirWidget(it); PIANO.playInterval(m.m1, m.m2); };
-    } else if (m.type === 'scale_fix') {
-      const fixed = state.mirState[it.id] === 'fixed';
-      box.innerHTML = `
-        <div class="mir-head">
-          <span class="mir-tag">Make It Right · Raise the 7th Degree</span>
-        </div>
-        <div class="score-box"><div id="mir-staff-${it.id}"></div></div>
-        <div class="mir-controls">
-          <button type="button" class="btn ${!fixed ? 'coral' : 'outline'} sm" id="mir-nat-${it.id}">Natural 7th (G♮)</button>
-          <button type="button" class="btn ${fixed ? 'spruce' : 'outline'} sm" id="mir-har-${it.id}">Raise 7th → G♯ ✓</button>
-          <button type="button" class="btn outline sm" id="mir-play-${it.id}">♪ Hear Selected Scale</button>
-        </div>
-        <div class="mir-status ${fixed ? 'ok' : 'warn'}">
-          ${fixed ? '✓ Raised G♯ pulls straight into A — textbook A harmonic minor.' : 'With G♮, you hear natural minor rather than the harmonic leading note.'}
-        </div>`;
-      STAFF.renderScore(document.getElementById('mir-staff-' + it.id), {
-        clef: 'treble', scale: 1.15, barWidth: 270, height: 112,
-        notes: [
-          { keys: ['e/5'], dur: 'q' }, { keys: ['f/5'], dur: 'q' },
-          { keys: [fixed ? 'g#/5' : 'gn/5'], dur: 'q', color: fixed ? '#1E7F5C' : '#D94E34', label: fixed ? 'G♯ ✓' : 'G♮' },
-          { keys: ['a/5'], dur: 'h' },
-        ],
-      });
-      document.getElementById('mir-nat-' + it.id).onclick = () => { state.mirState[it.id] = 'wrong'; mountMirWidget(it); PIANO.playNotes(m.wrongMidis, 0.28); };
-      document.getElementById('mir-har-' + it.id).onclick = () => { TRACK.send('mir/scale-fix'); state.mirState[it.id] = 'fixed'; mountMirWidget(it); PIANO.playNotes(m.rightMidis, 0.28); };
-      document.getElementById('mir-play-' + it.id).onclick = () => PIANO.playNotes(fixed ? m.rightMidis : m.wrongMidis, 0.28);
-    } else if (m.type === 'transpose_flip') {
-      const mode = state.mirState[it.id] || 'written';
-      box.innerHTML = `
-        <div class="mir-head">
-          <span class="mir-tag">Make It Right · Written vs Sounding (B♭ Clarinet)</span>
-        </div>
-        <div class="score-box"><div id="mir-staff-${it.id}"></div></div>
-        <div class="mir-controls">
-          <button type="button" class="btn ${mode === 'written' ? 'outline' : 'outline'} sm" id="mir-wr-${it.id}">Written (${esc(m.written)})</button>
-          <button type="button" class="btn ${mode === 'sounding' ? 'spruce' : 'outline'} sm" id="mir-sd-${it.id}">Sounding ↓ Maj 2nd (${esc(m.sounding)})</button>
-        </div>
-        <div class="mir-status ${mode === 'sounding' ? 'ok' : ''}">
-          ${mode === 'sounding' ? '✓ Sounding pitch moves DOWN a Major 2nd: B♭3 – C4 – D4 – E♭4.' : 'Click Sounding to drop the entire phrase down a Major 2nd and hear the real clarinet pitch.'}
-        </div>`;
-      STAFF.renderScore(document.getElementById('mir-staff-' + it.id), {
-        clef: 'treble', scale: 1.18, barWidth: 260, height: 112,
-        notes: mode === 'sounding'
-          ? [{ keys: ['bb/3'], dur: 'q', color: '#1E7F5C', label: 'B♭3' }, { keys: ['c/4'], dur: 'q', color: '#1E7F5C', label: 'C4' }, { keys: ['d/4'], dur: 'q', color: '#1E7F5C', label: 'D4' }, { keys: ['eb/4'], dur: 'q', color: '#1E7F5C', label: 'E♭4' }]
-          : [{ keys: ['c/4'], dur: 'q', label: 'C4' }, { keys: ['d/4'], dur: 'q', label: 'D4' }, { keys: ['e/4'], dur: 'q', label: 'E4' }, { keys: ['f/4'], dur: 'q', label: 'F4' }],
-      });
-      document.getElementById('mir-wr-' + it.id).onclick = () => { state.mirState[it.id] = 'written'; mountMirWidget(it); PIANO.playNotes(m.writtenMidis, 0.36); };
-      document.getElementById('mir-sd-' + it.id).onclick = () => { TRACK.send('mir/transpose'); state.mirState[it.id] = 'sounding'; mountMirWidget(it); PIANO.playNotes(m.soundingMidis, 0.36); };
-    } else if (m.type === 'cadence_context') {
-      box.innerHTML = `
-        <div class="mir-head">
-          <span class="mir-tag">Hear Context Change Function · Same Final F → C Chords</span>
-        </div>
-        <div class="mir-controls">
-          <button type="button" class="btn spruce sm" id="mir-cc-${it.id}">♪ Hear in C Major (IV → I Plagal)</button>
-          <button type="button" class="btn outline sm" id="mir-cf-${it.id}">♪ Hear in F Major (I → V Imperfect)</button>
-        </div>
-        <div class="mir-status">Listen to the last two chords: identical F major → C major, yet C major feels settled (Plagal) while F major feels suspended (Imperfect).</div>`;
-      document.getElementById('mir-cc-' + it.id).onclick = () => { TRACK.send('mir/cadence'); PIANO.playProgression([[48, 55, 60, 64], [53, 57, 60, 65], [48, 55, 60, 64]], 0.92); };
-      document.getElementById('mir-cf-' + it.id).onclick = () => { TRACK.send('mir/cadence'); PIANO.playProgression([[58, 62, 65, 70], [53, 57, 60, 65], [48, 55, 60, 64]], 0.92); };
-    } else if (m.type === 'morendo_cmp') {
-      box.innerHTML = `
-        <div class="mir-head"><span class="mir-tag">Hear the Term on Piano</span></div>
-        <div class="mir-controls">
-          <button type="button" class="btn outline sm" id="mir-mp-${it.id}">♪ Plain (steady tempo &amp; volume)</button>
-          <button type="button" class="btn spruce sm" id="mir-mm-${it.id}">♪ Morendo (dying away)</button>
-        </div>`;
-      document.getElementById('mir-mp-' + it.id).onclick = () => PIANO.playMorendo(false);
-      document.getElementById('mir-mm-' + it.id).onclick = () => { TRACK.send('mir/morendo'); PIANO.playMorendo(true); };
-    } else if (m.type === 'rhythm_contrast') {
-      box.innerHTML = `
-        <div class="mir-head"><span class="mir-tag">Hear the Grouping Difference</span></div>
-        <div class="mir-controls">
-          <button type="button" class="btn outline sm" id="mir-r34-${it.id}">♪ 3/4 (2 + 2 + 2)</button>
-          <button type="button" class="btn spruce sm" id="mir-r68-${it.id}">♪ 6/8 (3 + 3)</button>
-        </div>`;
-      document.getElementById('mir-r34-' + it.id).onclick = () => PIANO.playRhythmPattern([1, 1, 1, 1, 1, 1], [1, 0, 1, 0, 1, 0], 118);
-      document.getElementById('mir-r68-' + it.id).onclick = () => PIANO.playRhythmPattern([1, 1, 1, 1, 1, 1], [1, 0, 0, 1, 0, 0], 118);
-    } else if (m.type === 'rhythm_audio') {
-      box.innerHTML = `
-        <div class="mir-head"><span class="mir-tag">Hear the Irregular / Compound Pulse</span></div>
-        <div class="mir-controls">
-          <button type="button" class="btn spruce sm" id="mir-ra-${it.id}">♪ ${esc(m.label)}</button>
-        </div>`;
-      document.getElementById('mir-ra-' + it.id).onclick = () => PIANO.playRhythmPattern(m.durs, m.accents, 120);
-    } else if (m.type === 'compound_octave') {
-      box.innerHTML = `
-        <div class="mir-head"><span class="mir-tag">Hear Simple vs Compound (+7 Rule)</span></div>
-        <div class="mir-controls">
-          <button type="button" class="btn outline sm" id="mir-cs-${it.id}">♪ Simple Major 3rd (C3–E3)</button>
-          <button type="button" class="btn spruce sm" id="mir-cc2-${it.id}">♪ Compound Major 10th (C3–E4)</button>
-        </div>`;
-      document.getElementById('mir-cs-' + it.id).onclick = () => PIANO.playInterval(m.base, m.simple);
-      document.getElementById('mir-cc2-' + it.id).onclick = () => { TRACK.send('mir/compound'); PIANO.playInterval(m.base, m.compound); };
-    } else if (m.type === 'play_interval') {
-      box.innerHTML = `
-        <div class="mir-controls">
-          <button type="button" class="btn spruce sm" id="mir-pi-${it.id}">♪ ${esc(m.label || 'Hear Interval')}</button>
-        </div>`;
-      document.getElementById('mir-pi-' + it.id).onclick = () => PIANO.playInterval(m.m1, m.m2);
-    } else if (m.type === 'play_notes') {
-      box.innerHTML = `
-        <div class="mir-controls">
-          <button type="button" class="btn spruce sm" id="mir-pn-${it.id}">♪ ${esc(m.label || 'Hear on Piano')}</button>
-        </div>`;
-      document.getElementById('mir-pn-' + it.id).onclick = () => PIANO.playNotes(m.midis, m.spacing || 0.36);
-    } else if (m.type === 'play_prog') {
-      box.innerHTML = `
-        <div class="mir-controls">
-          <button type="button" class="btn spruce sm" id="mir-pp-${it.id}">♪ ${esc(m.label || 'Hear Chords')}</button>
-        </div>`;
-      document.getElementById('mir-pp-' + it.id).onclick = () => PIANO.playProgression(m.chords, 0.9);
-    }
   }
 
   function render() {
@@ -1912,12 +1815,11 @@
     else if (state.view === 'review') renderReview();
   }
 
-  // URL shortcut support: ?mode=quick or ?mode=full
   try {
     const sp = new URLSearchParams(location.search);
     const m = sp.get('mode');
     if (m === 'quick' || m === 'full') {
-      startExam(m);
+      startExam(m, null, sp.get('paper') || 'paper1');
       return;
     }
   } catch (e) {}

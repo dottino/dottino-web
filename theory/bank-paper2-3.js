@@ -33,7 +33,7 @@
     title: 'Paper #2 · Standard Mock',
     subtitle: 'D Major Context · A Clarinet · 5♭ / 4♯ · Compound & Minor Chords',
     paid: true,
-    contextLabel: 'Bars 1–4 · Moderato (D Major)',
+    contextLabel: 'Bars 1–4 · Moderato',
     contextScore: P2_CTX_1,
     contextScore2: P2_CTX_2,
     GROUPS: [
@@ -42,7 +42,7 @@
         id: 'p2_r1', sec: 1, stem: 'Identify the exact time signature for each of these three bars.',
         items: [
           {
-            id: 'p2_r1a', prompt: 'Bar A (five quaver beats grouped 3 + 2)', marks: 1,
+            id: 'p2_r1a', prompt: 'Bar A — Identify the time signature of this bar.', marks: 1,
             score: { clef: 'treble', notes: [
               { keys: ['c/5'], dur: '8' }, { keys: ['c/5'], dur: '8' }, { keys: ['c/5'], dur: '8' },
               { keys: ['c/5'], dur: '8' }, { keys: ['c/5'], dur: '8' },
@@ -53,14 +53,14 @@
             mir: { type: 'rhythm_audio', label: 'Hear 5/8 (3+2) pulse', durs: [1, 1, 1, 1, 1], accents: [1, 0, 0, 1, 0] },
           },
           {
-            id: 'p2_r1b', prompt: 'Bar B (three minim beats)', marks: 1,
+            id: 'p2_r1b', prompt: 'Bar B — Identify the time signature of this bar.', marks: 1,
             score: { clef: 'treble', notes: [{ keys: ['b/4'], dur: 'h' }, { keys: ['b/4'], dur: 'q' }, { keys: ['b/4'], dur: 'q' }, { keys: ['b/4'], dur: 'h' }] },
             opts: ['3/2', '6/4', '3/4', '4/4'], ans: '3/2',
             rule: 'Minim + (2 crotchets = minim) + minim = 3 minim beats = 3/2 (simple triple time).',
             zhRule: '三个二分音符大拍合计 3/2 拍（注意不是 6/4 复二拍）。',
           },
           {
-            id: 'p2_r1c', prompt: 'Bar C (four dotted-crotchet beats)', marks: 1,
+            id: 'p2_r1c', prompt: 'Bar C — Identify the time signature of this bar.', marks: 1,
             score: { clef: 'treble', notes: [{ keys: ['a/4'], dur: 'q', dots: 1 }, { keys: ['a/4'], dur: 'q', dots: 1 }, { keys: ['a/4'], dur: 'q', dots: 1 }, { keys: ['a/4'], dur: 'q', dots: 1 }] },
             opts: ['12/8', '4/4', '9/8', '6/4'], ans: '12/8',
             rule: 'Four dotted-crotchet beats (= 12 quavers) = 12/8, compound quadruple time.',
@@ -83,7 +83,7 @@
         id: 'p2_r3', sec: 1, stem: 'Beaming & rhythmic grouping accuracy.',
         items: [
           {
-            id: 'p2_r3a', prompt: 'In 4/4 time, four quavers occupy beats 2 and 3 and are all beamed together as one group of four. Is this beaming correct?', marks: 1,
+            id: 'p2_r3a', prompt: 'Look at the beaming of the four quavers in this 4/4 bar. Is this grouping correct?', marks: 1,
             score: { clef: 'treble', timeSig: '4/4', notes: [
               { keys: ['g/4'], dur: 'q' },
               { keys: ['g/4'], dur: '8' }, { keys: ['g/4'], dur: '8' }, { keys: ['g/4'], dur: '8' }, { keys: ['g/4'], dur: '8' },
@@ -173,7 +173,7 @@
         id: 'p2_p3', sec: 2, stem: 'Transposition: Clarinet in A (sounds a MINOR 3rd LOWER than written). Find the SOUNDING pitch of each written note.',
         items: [
           {
-            id: 'p2_p3a', prompt: 'Written C5 for Clarinet in A sounds as:', marks: 1,
+            id: 'p2_p3a', prompt: 'Note 1 (first note in the bar) — For Clarinet in A, this sounds as:', marks: 1,
             score: { clef: 'treble', notes: [{ keys: ['c/5'], dur: 'q' }, { keys: ['e/5'], dur: 'q' }, { keys: ['g/5'], dur: 'h' }] },
             opts: ['A4', 'E♭5', 'A♭4', 'B♭4'], ans: 'A4',
             rule: 'Clarinet in A sounds a Minor 3rd (3 semitones, 3 letters down) LOWER than written: C5 → A4.',
@@ -182,13 +182,13 @@
             mir: { type: 'play_notes', label: 'Hear Written (C5–E5–G5) vs Sounding (A4–C♯5–E5)', midis: [72, 76, 79, 69, 73, 76], spacing: 0.36 },
           },
           {
-            id: 'p2_p3b', prompt: 'Written E5 for Clarinet in A sounds as:', marks: 1,
+            id: 'p2_p3b', prompt: 'Note 2 (second note in the bar) — For Clarinet in A, this sounds as:', marks: 1,
             opts: ['C♯5', 'C♮5', 'D♭5', 'G5'], ans: 'C♯5',
             rule: 'E5 down a Minor 3rd = C♯5 (letter 3rd below E is C; 3 semitones down from E is C♯, NOT D♭!).',
             zhRule: 'E 向下三度字母必须是 C，降 3 半音得 C♯5（绝不能写等音 D♭5）。',
           },
           {
-            id: 'p2_p3c', prompt: 'Written G5 for Clarinet in A sounds as:', marks: 1,
+            id: 'p2_p3c', prompt: 'Note 3 (third note in the bar) — For Clarinet in A, this sounds as:', marks: 1,
             opts: ['E5', 'E♭5', 'B♭5', 'F5'], ans: 'E5',
             rule: 'G5 down a Minor 3rd (3 semitones) = E5.',
             zhRule: 'G5 向下小三度（3 个半音）= E5。',
@@ -243,7 +243,7 @@
         id: 'p2_k1', sec: 3, stem: 'Key signature identification (flat keys).',
         items: [
           {
-            id: 'p2_k1a', prompt: 'Which MAJOR key has 5 flats (B♭ E♭ A♭ D♭ G♭) in Tenor clef?', marks: 1,
+            id: 'p2_k1a', prompt: 'Which MAJOR key has this key signature?', marks: 1,
             score: { clef: 'tenor', keySig: 'Db', notes: [{ keys: ['d/4'], dur: 'w' }] },
             opts: ['D♭ major', 'G♭ major', 'A♭ major', 'B♭ major'], ans: 'D♭ major',
             rule: 'Second-to-last flat rule: B♭ E♭ A♭ [D♭] G♭ → D♭ major.',
@@ -255,7 +255,7 @@
         id: 'p2_k2', sec: 3, stem: 'Key signature identification (sharp minor keys).',
         items: [
           {
-            id: 'p2_k2a', prompt: 'Which MINOR key has 4 sharps (F♯ C♯ G♯ D♯) in Bass clef?', marks: 1,
+            id: 'p2_k2a', prompt: 'Which MINOR key shares this key signature?', marks: 1,
             score: { clef: 'bass', keySig: 'E', notes: [{ keys: ['c/3'], dur: 'w' }] },
             opts: ['C♯ minor', 'E minor', 'G♯ minor', 'F♯ minor'], ans: 'C♯ minor',
             rule: '4 sharps = E major; down 3 semitones → relative minor C♯ minor.',
@@ -267,7 +267,7 @@
         id: 'p2_k3', sec: 3, stem: 'Identify the key of each melody from its accidentals.',
         items: [
           {
-            id: 'p2_k3a', prompt: 'Uses F♯, C♯ and a prominent A♯ resolving up to B.', marks: 1,
+            id: 'p2_k3a', prompt: 'Melody 1 — Identify the key of this melody.', marks: 1,
             score: { clef: 'treble', notes: [
               { keys: ['b/4'], dur: 'q' }, { keys: ['d/5'], dur: 'q' }, { keys: ['f#/5'], dur: 'q' }, { keys: ['a#/4'], dur: 'q' }, { keys: ['b/4'], dur: 'h' },
             ] },
@@ -277,7 +277,7 @@
             mir: { type: 'play_notes', label: 'Hear B minor motif with A♯', midis: [71, 74, 78, 70, 71] },
           },
           {
-            id: 'p2_k3b', prompt: 'Uses B♭, E♭, A♭, D♭ and a raised E♮ resolving to F.', marks: 1,
+            id: 'p2_k3b', prompt: 'Melody 2 — Identify the key of this melody.', marks: 1,
             score: { clef: 'treble', notes: [
               { keys: ['f/4'], dur: 'q' }, { keys: ['ab/4'], dur: 'q' }, { keys: ['g/4'], dur: 'q' }, { keys: ['en/4'], dur: 'q' }, { keys: ['f/4'], dur: 'h' },
             ] },
@@ -314,11 +314,7 @@
         id: 'p2_k5', sec: 3, stem: 'Minor scale construction & chromatic rules.',
         items: [
           {
-            id: 'p2_k5a', prompt: 'C melodic minor ASCENDING (without key signature): which pair of notes belongs on degrees 6 and 7?', marks: 1,
-            score: { clef: 'treble', notes: [
-              { keys: ['c/4'], dur: 'q' }, { keys: ['d/4'], dur: 'q' }, { keys: ['eb/4'], dur: 'q' }, { keys: ['f/4'], dur: 'q' },
-              { keys: ['g/4'], dur: 'q' }, { keys: ['an/4'], dur: 'q', color: '#1E7F5C' }, { keys: ['bn/4'], dur: 'q', color: '#1E7F5C' }, { keys: ['c/5'], dur: 'q' },
-            ] },
+            id: 'p2_k5a', prompt: 'In C melodic minor ASCENDING (without key signature), which pair of notes belongs on degrees 6 and 7?', marks: 1,
             opts: ['A♮ and B♮', 'A♭ and B♮', 'A♭ and B♭', 'A♯ and B♯'], ans: 'A♮ and B♮',
             rule: 'C minor has B♭, E♭, A♭; melodic minor ascending raises both 6th (A♭→A♮) and 7th (B♭→B♮).',
             zhRule: 'C 小调原本降 A、B，旋律小调上行升高第 6、7 级变为 A♮ 与 B♮。',
@@ -384,7 +380,7 @@
         id: 'p2_i1', sec: 4, stem: 'Simple intervals with accidentals.',
         items: [
           {
-            id: 'p2_i1a', prompt: 'Treble clef: D4 up to G♯4', marks: 1,
+            id: 'p2_i1a', prompt: 'Interval A — Name this interval precisely.', marks: 1,
             score: { clef: 'treble', notes: [{ keys: ['d/4'], dur: 'w' }, { keys: ['g#/4'], dur: 'w' }] },
             opts: ['Augmented 4th', 'Diminished 5th', 'Perfect 4th', 'Minor 5th'], ans: 'Augmented 4th',
             rule: 'D–E–F–G = 4th. D–G is Perfect 4th (5 st); G♯ stretches it to 6 st → Augmented 4th.',
@@ -393,7 +389,7 @@
             mir: { type: 'play_interval', label: 'Hear D4–G♯4 (Augmented 4th)', m1: 62, m2: 68 },
           },
           {
-            id: 'p2_i1b', prompt: 'Bass clef: B2 up to F3', marks: 1,
+            id: 'p2_i1b', prompt: 'Interval B — Name this interval precisely.', marks: 1,
             score: { clef: 'bass', notes: [{ keys: ['b/2'], dur: 'w' }, { keys: ['f/3'], dur: 'w' }] },
             opts: ['Diminished 5th', 'Perfect 5th', 'Augmented 4th', 'Minor 5th'], ans: 'Diminished 5th',
             rule: 'B–C–D–E–F = 5th. B–F♯ is Perfect 5th (7 st); B–F♮ is 6 st → Diminished 5th.',
@@ -405,14 +401,14 @@
         id: 'p2_i2', sec: 4, stem: 'Intervals in Alto and Tenor clefs.',
         items: [
           {
-            id: 'p2_i2a', prompt: 'Alto clef: C4 up to A♭4', marks: 1,
+            id: 'p2_i2a', prompt: 'Interval A — Name this interval precisely.', marks: 1,
             score: { clef: 'alto', notes: [{ keys: ['c/4'], dur: 'w' }, { keys: ['ab/4'], dur: 'w' }] },
             opts: ['Minor 6th', 'Major 6th', 'Augmented 5th', 'Diminished 6th'], ans: 'Minor 6th',
             rule: 'C–A is Major 6th (9 st); A♭ shrinks it to 8 st → Minor 6th.',
             zhRule: 'C 到 A♭ 为 8 个半音六度 = 小六度。',
           },
           {
-            id: 'p2_i2b', prompt: 'Tenor clef: F3 up to D♯4', marks: 1,
+            id: 'p2_i2b', prompt: 'Interval B — Name this interval precisely.', marks: 1,
             score: { clef: 'tenor', notes: [{ keys: ['f/3'], dur: 'w' }, { keys: ['d#/4'], dur: 'w' }] },
             opts: ['Augmented 6th', 'Minor 7th', 'Major 6th', 'Diminished 7th'], ans: 'Augmented 6th',
             rule: 'F–D is Major 6th (9 st); D♯ adds 1 semitone → Augmented 6th (not Minor 7th, which would be F–E♭).',
@@ -424,7 +420,7 @@
         id: 'p2_i3', sec: 4, stem: 'Compound intervals.',
         items: [
           {
-            id: 'p2_i3a', prompt: 'Bass clef: D3 up to F4', marks: 1,
+            id: 'p2_i3a', prompt: 'Interval A — Name this compound interval precisely.', marks: 1,
             score: { clef: 'bass', notes: [{ keys: ['d/3'], dur: 'w' }, { keys: ['f/4'], dur: 'w' }] },
             opts: ['Minor 10th', 'Minor 3rd', 'Major 10th', 'Minor 11th'], ans: 'Minor 10th',
             rule: 'D3–F3 = Minor 3rd; add an octave (+7) → Minor 10th (15 semitones).',
@@ -480,7 +476,7 @@
         id: 'p2_c1', sec: 5, stem: 'Cadences in minor and major keys.',
         items: [
           {
-            id: 'p2_c1a', prompt: 'In A MINOR, a phrase ends with E major (E–G♯–B) → A minor (A–C–E). Name the cadence.', marks: 1,
+            id: 'p2_c1a', prompt: 'In A MINOR, identify the cadence formed by these two chords.', marks: 1,
             score: { clef: 'treble', notes: [{ keys: ['e/4', 'g#/4', 'b/4'], dur: 'h' }, { keys: ['e/4', 'a/4', 'c/5'], dur: 'h' }] },
             opts: ['Perfect cadence', 'Plagal cadence', 'Imperfect cadence'], ans: 'Perfect cadence',
             rule: 'In A minor, E major (with raised G♯) is V and A minor is I → V → I Perfect cadence.',
@@ -488,14 +484,14 @@
             mir: { type: 'play_prog', label: 'Hear A minor Perfect cadence (V → I)', chords: [[45, 57, 60, 64], [40, 56, 59, 64], [45, 57, 60, 64]] },
           },
           {
-            id: 'p2_c1b', prompt: 'In D MAJOR, a phrase ends with G major → D major (IV → I). Name the cadence.', marks: 1,
+            id: 'p2_c1b', prompt: 'In D MAJOR, a phrase ends with G major → D major. Name the cadence.', marks: 1,
             opts: ['Plagal cadence', 'Perfect cadence', 'Imperfect cadence'], ans: 'Plagal cadence',
             rule: 'In D major, G is IV and D is I → IV → I Plagal cadence.',
             zhRule: 'D 大调中 G→D 为 IV→I，变格终止（Plagal）。',
             mir: { type: 'play_prog', label: 'Hear D major Plagal cadence (IV → I)', chords: [[50, 57, 62, 66], [43, 55, 59, 62], [50, 57, 62, 66]] },
           },
           {
-            id: 'p2_c1c', prompt: 'In G MAJOR, a phrase ends with A minor → D major (II → V). Name the cadence.', marks: 1,
+            id: 'p2_c1c', prompt: 'In G MAJOR, a phrase ends with A minor → D major. Name the cadence.', marks: 1,
             opts: ['Imperfect cadence', 'Perfect cadence', 'Plagal cadence'], ans: 'Imperfect cadence',
             rule: 'Any cadence finishing on chord V (here II → V in G major) is an Imperfect cadence.',
             zhRule: '任何停在属和弦 V 上的终止（此处 II→V）均为不完全终止。',
@@ -506,14 +502,14 @@
         id: 'p2_c2', sec: 5, stem: 'Triad inversions.',
         items: [
           {
-            id: 'p2_c2a', prompt: 'In F major, identify E3 – G3 – C4 (lowest note is E3).', marks: 1,
+            id: 'p2_c2a', prompt: 'In F major, identify this triad and its inversion.', marks: 1,
             score: { clef: 'bass', keySig: 'F', notes: [{ keys: ['e/3', 'g/3', 'c/4'], dur: 'w' }] },
             opts: ['Vb', 'Va', 'Vc', 'Ib'], ans: 'Vb',
             rule: 'In F major, C–E–G is V. The 3rd (E) is in the bass → 1st inversion = Vb.',
             zhRule: 'F 大调属和弦 V 为 C–E–G，三音 E 在低音即第一转位 Vb。',
           },
           {
-            id: 'p2_c2b', prompt: 'In D major, identify D3 – G3 – B3 (lowest note is D3).', marks: 1,
+            id: 'p2_c2b', prompt: 'In D major, identify this triad and its inversion.', marks: 1,
             score: { clef: 'bass', keySig: 'D', notes: [{ keys: ['d/3', 'g/3', 'b/3'], dur: 'w' }] },
             opts: ['IVc', 'Ia', 'IVb', 'IIc'], ans: 'IVc',
             rule: 'Notes G–B–D = IV in D major; the 5th (D) is in the bass → 2nd inversion = IVc.',
@@ -691,7 +687,7 @@
             zhRule: '最低音落在第 3 小节第 1 拍的 G4。',
           },
           {
-            id: 'p2_m2b', prompt: 'What is the harmonic/melodic interval from the lowest note (G4, bar 3) up to the highest note (G5, bar 6)?', marks: 1,
+            id: 'p2_m2b', prompt: 'What is the melodic interval from bar 3 (beat 1) up to bar 6 (beat 1)?', marks: 1,
             opts: ['Perfect 8th (Octave)', 'Major 7th', 'Perfect 5th', 'Major 9th'], ans: 'Perfect 8th (Octave)',
             rule: 'G4 up to G5 spans exactly one octave (Perfect 8th).',
             zhRule: 'G4 到 G5 恰好为一个纯八度。',
@@ -708,7 +704,7 @@
             zhRule: '全曲只有第 8 小节是 4 拍全音符。',
           },
           {
-            id: 'p2_m3b', prompt: 'In bar 7, the final minim is C♯5. What is its technical scale-degree name in D major?', marks: 1,
+            id: 'p2_m3b', prompt: 'What is the technical scale-degree name of the final minim in bar 7 in this key?', marks: 1,
             opts: ['Leading note (7th)', 'Submediant (6th)', 'Dominant (5th)', 'Supertonic (2nd)'], ans: 'Leading note (7th)',
             rule: 'C♯ is the 7th degree of D major, pulling directly up to D in bar 8.',
             zhRule: 'D 大调中 C♯ 是第七级导音（Leading note）。',
@@ -725,8 +721,8 @@
             zhRule: 'Moderato = 中板（适中速度）。',
           },
           {
-            id: 'p2_m4b', prompt: 'Bar 7 ends on C♯5 (3rd of A major = V) resolving to D5 in bar 8 (root of D major = I). Which cadence closes the melody?', marks: 1,
-            opts: ['Perfect cadence (V → I)', 'Plagal cadence (IV → I)', 'Imperfect cadence (I → V)'], ans: 'Perfect cadence (V → I)',
+            id: 'p2_m4b', prompt: 'Look at the close from bar 7 into bar 8. Which cadence ends the melody?', marks: 1,
+            opts: ['Perfect cadence', 'Plagal cadence', 'Imperfect cadence'], ans: 'Perfect cadence',
             rule: 'V (A major) → I (D major) gives a decisive Perfect cadence.',
             zhRule: '属和弦 V 解决至主和弦 I = 完全终止。',
           },
@@ -780,7 +776,7 @@
     title: 'Paper #3 · Compound & Transposition Focus',
     subtitle: 'F Major 6/8 Context · Horn in F · 6♯ / 6♭ Keys · Diminished & Augmented',
     paid: true,
-    contextLabel: 'Bars 1–4 · Andantino (F Major, 6/8)',
+    contextLabel: 'Bars 1–4 · Andantino',
     contextScore: P3_CTX_1,
     contextScore2: P3_CTX_2,
     GROUPS: [
@@ -789,14 +785,14 @@
         id: 'p3_r1', sec: 1, stem: 'Identify the time signature for each bar.',
         items: [
           {
-            id: 'p3_r1a', prompt: 'Bar A (two dotted-minim beats = 6 crotchets grouped 3 + 3)', marks: 1,
+            id: 'p3_r1a', prompt: 'Bar A — Identify the time signature of this bar.', marks: 1,
             score: { clef: 'treble', notes: [{ keys: ['a/4'], dur: 'q' }, { keys: ['a/4'], dur: 'q' }, { keys: ['a/4'], dur: 'q' }, { keys: ['a/4'], dur: 'h', dots: 1 }] },
             opts: ['6/4', '3/2', '6/8', '4/4'], ans: '6/4',
             rule: 'Two dotted-minim beats (3 crotchets + dotted minim) = 6/4, compound duple time.',
             zhRule: '两组各 3 个四分音符（附点二分大拍）= 复二拍 6/4。',
           },
           {
-            id: 'p3_r1b', prompt: 'Bar B (seven quavers grouped 3 + 2 + 2)', marks: 1,
+            id: 'p3_r1b', prompt: 'Bar B — Identify the time signature of this bar.', marks: 1,
             score: { clef: 'treble', notes: [
               { keys: ['b/4'], dur: 'q', dots: 1 },
               { keys: ['b/4'], dur: '8' }, { keys: ['b/4'], dur: '8' },
@@ -807,7 +803,7 @@
             zhRule: '3+2+2 = 7 个八分单位，即 7/8 不规则拍。',
           },
           {
-            id: 'p3_r1c', prompt: 'Bar C (four minim beats = 4/2 alla breve double)', marks: 1,
+            id: 'p3_r1c', prompt: 'Bar C — Identify the time signature of this bar.', marks: 1,
             score: { clef: 'treble', notes: [{ keys: ['g/4'], dur: 'w' }, { keys: ['g/4'], dur: 'h' }, { keys: ['g/4'], dur: 'h' }] },
             opts: ['4/2', '2/2', '4/4', '3/2'], ans: '4/2',
             rule: 'Semibreve (2 minims) + minim + minim = 4 minim beats = 4/2.',
@@ -913,7 +909,7 @@
         id: 'p3_p3', sec: 2, stem: 'Horn in F transposition (Written → Sounding = DOWN a Perfect 5th).',
         items: [
           {
-            id: 'p3_p3a', prompt: 'Written G4 for Horn in F sounds as:', marks: 1,
+            id: 'p3_p3a', prompt: 'Note 1 (first note in the bar) — For Horn in F, this sounds as:', marks: 1,
             score: { clef: 'treble', notes: [{ keys: ['g/4'], dur: 'q' }, { keys: ['a/4'], dur: 'q' }, { keys: ['b/4'], dur: 'q' }, { keys: ['c/5'], dur: 'q' }] },
             opts: ['C4', 'D5', 'C♯4', 'D4'], ans: 'C4',
             rule: 'G4 down a Perfect 5th (7 semitones) = C4.',
@@ -922,7 +918,7 @@
             mir: { type: 'play_notes', label: 'Hear Written (G4–C5) vs Sounding (C4–F4)', midis: [67, 69, 71, 72, 60, 62, 64, 65], spacing: 0.34 },
           },
           {
-            id: 'p3_p3b', prompt: 'Written B4 for Horn in F sounds as:', marks: 1,
+            id: 'p3_p3b', prompt: 'Note 3 (third note in the bar) — For Horn in F, this sounds as:', marks: 1,
             opts: ['E4', 'E♭4', 'F♯5', 'F4'], ans: 'E4',
             rule: 'B4 down a Perfect 5th = E4.',
             zhRule: 'B4 向下纯五度 = E4。',
@@ -984,7 +980,7 @@
         id: 'p3_k1', sec: 3, stem: '6-sharp key signature.',
         items: [
           {
-            id: 'p3_k1a', prompt: 'Which MAJOR key has 6 sharps (F♯ C♯ G♯ D♯ A♯ E♯)?', marks: 1,
+            id: 'p3_k1a', prompt: 'Which MAJOR key has this key signature?', marks: 1,
             score: { clef: 'treble', keySig: 'F#', notes: [{ keys: ['f/4'], dur: 'w' }] },
             opts: ['F♯ major', 'B major', 'C♯ major', 'D♯ major'], ans: 'F♯ major',
             rule: 'Last sharp E♯ + 1 semitone = F♯ major.',
@@ -996,7 +992,7 @@
         id: 'p3_k2', sec: 3, stem: '6-flat key signature.',
         items: [
           {
-            id: 'p3_k2a', prompt: 'Which MAJOR key has 6 flats (B♭ E♭ A♭ D♭ G♭ C♭)?', marks: 1,
+            id: 'p3_k2a', prompt: 'Which MAJOR key has this key signature?', marks: 1,
             score: { clef: 'bass', keySig: 'Gb', notes: [{ keys: ['g/2'], dur: 'w' }] },
             opts: ['G♭ major', 'D♭ major', 'C♭ major', 'E♭ major'], ans: 'G♭ major',
             rule: 'Second-to-last flat in 6 flats is G♭ → G♭ major.',
@@ -1116,7 +1112,7 @@
         id: 'p3_i1', sec: 4, stem: 'Simple intervals.',
         items: [
           {
-            id: 'p3_i1a', prompt: 'Treble clef: A4 up to D♯5', marks: 1,
+            id: 'p3_i1a', prompt: 'Interval A — Name this interval precisely.', marks: 1,
             score: { clef: 'treble', notes: [{ keys: ['a/4'], dur: 'w' }, { keys: ['d#/5'], dur: 'w' }] },
             opts: ['Augmented 4th', 'Diminished 5th', 'Perfect 4th', 'Major 4th'], ans: 'Augmented 4th',
             rule: 'A–B–C–D = 4th; A–D is Perfect 4th, D♯ stretches it → Augmented 4th.',
@@ -1124,7 +1120,7 @@
             mir: { type: 'play_interval', label: 'Hear A4–D♯5', m1: 69, m2: 75 },
           },
           {
-            id: 'p3_i1b', prompt: 'Bass clef: C♯3 up to G3', marks: 1,
+            id: 'p3_i1b', prompt: 'Interval B — Name this interval precisely.', marks: 1,
             score: { clef: 'bass', notes: [{ keys: ['c#/3'], dur: 'w' }, { keys: ['g/3'], dur: 'w' }] },
             opts: ['Diminished 5th', 'Augmented 4th', 'Perfect 5th', 'Minor 5th'], ans: 'Diminished 5th',
             rule: 'C♯–G♯ is Perfect 5th; C♯–G♮ is 1 semitone smaller → Diminished 5th.',
@@ -1136,14 +1132,14 @@
         id: 'p3_i2', sec: 4, stem: 'Intervals in Alto & Bass clefs.',
         items: [
           {
-            id: 'p3_i2a', prompt: 'Alto clef: E4 up to C5', marks: 1,
+            id: 'p3_i2a', prompt: 'Interval A — Name this interval precisely.', marks: 1,
             score: { clef: 'alto', notes: [{ keys: ['e/4'], dur: 'w' }, { keys: ['c/5'], dur: 'w' }] },
             opts: ['Minor 6th', 'Major 6th', 'Perfect 5th', 'Augmented 5th'], ans: 'Minor 6th',
             rule: 'E–C♯ is Major 6th; E–C♮ is 8 semitones → Minor 6th.',
             zhRule: 'E 到 C 为 8 半音六度 = 小六度。',
           },
           {
-            id: 'p3_i2b', prompt: 'Bass clef: A♭2 up to F♯3', marks: 1,
+            id: 'p3_i2b', prompt: 'Interval B — Name this interval precisely.', marks: 1,
             score: { clef: 'bass', notes: [{ keys: ['ab/2'], dur: 'w' }, { keys: ['f#/3'], dur: 'w' }] },
             opts: ['Augmented 6th', 'Minor 7th', 'Major 6th', 'Major 7th'], ans: 'Augmented 6th',
             rule: 'A♭–F♮ is Major 6th (9 st); F♯ stretches it to 10 st → Augmented 6th.',
@@ -1155,7 +1151,7 @@
         id: 'p3_i3', sec: 4, stem: 'Compound intervals.',
         items: [
           {
-            id: 'p3_i3a', prompt: 'C3 up to D4', marks: 1,
+            id: 'p3_i3a', prompt: 'Interval A — Name this compound interval precisely.', marks: 1,
             score: { clef: 'bass', notes: [{ keys: ['c/3'], dur: 'w' }, { keys: ['d/4'], dur: 'w' }] },
             opts: ['Major 9th', 'Major 2nd', 'Minor 9th', 'Major 10th'], ans: 'Major 9th',
             rule: 'Major 2nd + octave (+7) = Major 9th (14 semitones).',
@@ -1210,20 +1206,20 @@
         id: 'p3_c1', sec: 5, stem: 'Cadence recognition.',
         items: [
           {
-            id: 'p3_c1a', prompt: 'In F MAJOR, a phrase ends with B♭ major → F major (IV → I). Name the cadence.', marks: 1,
+            id: 'p3_c1a', prompt: 'In F MAJOR, a phrase ends with B♭ major → F major. Name the cadence.', marks: 1,
             opts: ['Plagal cadence', 'Perfect cadence', 'Imperfect cadence'], ans: 'Plagal cadence',
             rule: 'IV → I = Plagal cadence.',
             zhRule: 'F 大调 B♭→F 为 IV→I，变格终止。',
             mir: { type: 'play_prog', label: 'Hear F major Plagal cadence (IV → I)', chords: [[53, 57, 60, 65], [46, 58, 62, 65], [53, 57, 60, 65]] },
           },
           {
-            id: 'p3_c1b', prompt: 'In B♭ MAJOR, the EXACT same two chords (B♭ major → F major) form which cadence?', marks: 1,
-            opts: ['Imperfect cadence (I → V)', 'Plagal cadence (IV → I)', 'Perfect cadence (V → I)'], ans: 'Imperfect cadence (I → V)',
+            id: 'p3_c1b', prompt: 'In B♭ MAJOR, those EXACT same two chords (B♭ major → F major) form which cadence?', marks: 1,
+            opts: ['Imperfect cadence', 'Plagal cadence', 'Perfect cadence'], ans: 'Imperfect cadence',
             rule: 'In B♭ major, B♭ is I and F is V → ending on V is an Imperfect cadence.',
             zhRule: '换成 B♭ 大调后，同样的 B♭→F 变成 I→V，停在属和弦 V 上即不完全终止。',
           },
           {
-            id: 'p3_c1c', prompt: 'In D MINOR, a phrase ends with A major (A–C♯–E) → D minor (D–F–A). Name the cadence.', marks: 1,
+            id: 'p3_c1c', prompt: 'In D MINOR, a phrase ends with A major → D minor. Name the cadence.', marks: 1,
             opts: ['Perfect cadence', 'Plagal cadence', 'Imperfect cadence'], ans: 'Perfect cadence',
             rule: 'V (with raised leading note C♯) → I = Perfect cadence.',
             zhRule: 'D 小调 V→I = 完全终止。',
@@ -1234,14 +1230,14 @@
         id: 'p3_c2', sec: 5, stem: 'Triad inversions.',
         items: [
           {
-            id: 'p3_c2a', prompt: 'In A major, identify G♯2 – B2 – E3 (lowest note is G♯2).', marks: 1,
+            id: 'p3_c2a', prompt: 'In A major, identify this triad and its inversion.', marks: 1,
             score: { clef: 'bass', keySig: 'A', notes: [{ keys: ['g/2', 'b/2', 'e/3'], dur: 'w' }] },
             opts: ['Vb', 'Va', 'Vc', 'Ib'], ans: 'Vb',
             rule: 'E–G♯–B = V in A major; 3rd (G♯) in bass → Vb.',
             zhRule: 'A 大调 V 级 E–G♯–B，三音 G♯ 在低音 = Vb。',
           },
           {
-            id: 'p3_c2b', prompt: 'In E♭ major, identify B♭2 – E♭3 – G3 (lowest note is B♭2).', marks: 1,
+            id: 'p3_c2b', prompt: 'In E♭ major, identify this triad and its inversion.', marks: 1,
             score: { clef: 'bass', keySig: 'Eb', notes: [{ keys: ['b/2', 'e/3', 'g/3'], dur: 'w' }] },
             opts: ['Ic', 'Va', 'Ib', 'IVc'], ans: 'Ic',
             rule: 'E♭–G–B♭ = I in E♭ major; 5th (B♭) in bass → Ic.',
@@ -1414,7 +1410,7 @@
             zhRule: '最低音在第 7 小节最后一个八分音符一线 E4。',
           },
           {
-            id: 'p3_m2b', prompt: 'What is the interval from the lowest note (E4, bar 7) up to the highest note (F5, bar 5)?', marks: 1,
+            id: 'p3_m2b', prompt: 'What is the interval from the final quaver of bar 7 up to beat 2 of bar 5?', marks: 1,
             opts: ['Minor 9th', 'Major 9th', 'Perfect 8th', 'Minor 2nd'], ans: 'Minor 9th',
             rule: 'E4–F4 is Minor 2nd; add an octave (+7) → Minor 9th (13 semitones).',
             zhRule: 'E4 到 F5 是小二度加八度 = 小九度。',
@@ -1432,7 +1428,7 @@
             zhRule: '6/8 是复二拍，每小节有 2 个附点四分大拍。',
           },
           {
-            id: 'p3_m3b', prompt: 'Bar 4 settles on a dotted minim G4 (2nd degree) after an F major phrase. Which note is the Dominant (5th degree) of F major?', marks: 1,
+            id: 'p3_m3b', prompt: 'Which note is the Dominant (5th degree) of the key of this piece?', marks: 1,
             opts: ['C', 'B♭', 'G', 'A'], ans: 'C',
             rule: 'F(1)–G(2)–A(3)–B♭(4)–C(5 = Dominant).',
             zhRule: 'F 大调第五级属音为 C。',
@@ -1450,8 +1446,8 @@
             zhRule: 'Andantino = 小行板（略快于 Andante，早期用法中也可指略慢）。',
           },
           {
-            id: 'p3_m4b', prompt: 'Bar 7 ends with G4–E4 (C major = V) resolving to F4 in bar 8 (I). Name the cadence.', marks: 1,
-            opts: ['Perfect cadence (V → I)', 'Plagal cadence (IV → I)', 'Imperfect cadence (I → V)'], ans: 'Perfect cadence (V → I)',
+            id: 'p3_m4b', prompt: 'Look at the progression from bar 7 into bar 8. Name the closing cadence.', marks: 1,
+            opts: ['Perfect cadence', 'Plagal cadence', 'Imperfect cadence'], ans: 'Perfect cadence',
             rule: 'C major (V) resolving to F major (I) = Perfect cadence.',
             zhRule: '属和弦 V 解决至主和弦 I = 完全终止。',
           },

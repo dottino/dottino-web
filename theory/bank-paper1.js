@@ -147,7 +147,7 @@
       zh: '判断以下三个小节各自的正确拍号（注意区分复三拍 9/8 与不规则拍 7/8、5/4）。',
       items: [
         {
-          id: 'r1a', prompt: 'Bar A (grouped 2 + 2 + 3 quavers)', marks: 1,
+          id: 'r1a', prompt: 'Bar A — Identify the time signature of this bar.', marks: 1,
           score: { clef: 'treble', notes: [
             { keys: ['b/4'], dur: '8' }, { keys: ['b/4'], dur: '8' },
             { keys: ['b/4'], dur: '8' }, { keys: ['b/4'], dur: '8' },
@@ -159,7 +159,7 @@
           mir: { type: 'rhythm_audio', label: 'Hear 7/8 (2+2+3) pulse', durs: [1, 1, 1, 1, 1, 1, 1], accents: [1, 0, 1, 0, 1, 0, 0] },
         },
         {
-          id: 'r1b', prompt: 'Bar B (three dotted-crotchet beats)', marks: 1,
+          id: 'r1b', prompt: 'Bar B — Identify the time signature of this bar.', marks: 1,
           score: { clef: 'treble', notes: [
             { keys: ['b/4'], dur: '8' }, { keys: ['b/4'], dur: '8' }, { keys: ['b/4'], dur: '8' },
             { keys: ['b/4'], dur: 'q', dots: 1 },
@@ -171,7 +171,7 @@
           mir: { type: 'rhythm_audio', label: 'Hear 9/8 (3+3+3) compound triple', durs: [1, 1, 1, 3, 1, 1, 1], accents: [1, 0, 0, 1, 1, 0, 0] },
         },
         {
-          id: 'r1c', prompt: 'Bar C (five crotchet beats, grouped 3 + 2)', marks: 1,
+          id: 'r1c', prompt: 'Bar C — Identify the time signature of this bar.', marks: 1,
           score: { clef: 'treble', notes: [
             { keys: ['b/4'], dur: 'h', dots: 1 },
             { keys: ['b/4'], dur: 'q' }, { keys: ['b/4'], dur: 'q' },
@@ -211,10 +211,10 @@
           rule: '2 + 2 + 2 (crotchet) + 2 (crotchet rest) = 8 quavers. Change the crotchet rest to a quaver rest to make 7/8.',
           zhRule: '2+2+2+2 = 8 个八分单位，多出 1 格！需把最后一个四分休止符改为八分休止符。',
           bassoTrap: 'rest',
-          mir: { type: 'rhythm_contrast', label: 'Compare 3/4 (2+2+2) vs 6/8 (3+3) grouping' },
+          mir: { type: 'rhythm_fix_78' },
         },
         {
-          id: 'r3b', prompt: 'In 6/8 time, six quavers are beamed in pairs (2 + 2 + 2). Is this grouping correct for 6/8?', marks: 1,
+          id: 'r3b', prompt: 'Look at how the six quavers are beamed in this 6/8 bar. Is this grouping correct for 6/8?', marks: 1,
           score: { clef: 'treble', timeSig: '6/8', notes: [
             { keys: ['a/4'], dur: '8' }, { keys: ['a/4'], dur: '8' },
             { keys: ['a/4'], dur: '8' }, { keys: ['a/4'], dur: '8' },
@@ -304,29 +304,39 @@
     },
     {
       id: 'p3', sec: 2, quick: true,
-      stem: 'Transposition: A Clarinet in B♭ plays the written notes below (C4 – D4 – E4). Give the exact SOUNDING pitch for each note.',
-      zh: 'B♭ 调单簧管移调：以下为记谱音（C4 – D4 – E4），请选出对应的实际音响（实音）。',
+      stem: 'Transposition: A Clarinet in B♭ plays the four written notes shown below. Give the exact SOUNDING pitch for the first three notes.',
+      zh: 'B♭ 调单簧管移调：请读出下方五线谱上的记谱音，并选出前三个音各自对应的实际音响（实音）。',
       items: [
         {
-          id: 'p3a', prompt: 'Note 1 — Written C4 sounds as:', marks: 1,
+          id: 'p3a', prompt: 'Note 1 (first note in the bar) — Sounds as:', marks: 1,
           score: { clef: 'treble', notes: [{ keys: ['c/4'], dur: 'q' }, { keys: ['d/4'], dur: 'q' }, { keys: ['e/4'], dur: 'q' }, { keys: ['f/4'], dur: 'q' }] },
           opts: ['B♭3', 'D4', 'A♯3', 'B3'], ans: 'B♭3',
           rule: 'B♭ instruments sound a Major 2nd LOWER than written. C4 down a Major 2nd is B♭3 (not A♯3 — wrong letter!).',
           zhRule: 'B♭ 乐器实音比记谱低一个大二度。C4 向下大二度是 B♭3（不能写等音 A♯3，音名字母不对）。',
-          bassoTrap: 'transpose',
-          mir: { type: 'transpose_flip', written: 'C4 – D4 – E4 – F4', sounding: 'B♭3 – C4 – D4 – E♭4', writtenMidis: [60, 62, 64, 65], soundingMidis: [58, 60, 62, 63] },
+          diagByChoice: {
+            'A♯3': { msg: 'Right piano key, wrong letter name! Moving down a 2nd from C must land on a B, not an A. Keep the exact same key and respell A♯3 as B♭3.', zh: '琴键找对了，但音名字母不对：从 C 向下二度字母必须是 B，把 A♯3 改写成 B♭3。', basso: 'You’ve found the right key. Now give it the right name.' },
+            'D4': { msg: 'Right interval (Major 2nd), wrong direction! Written → Sounding for B♭ instruments moves DOWN, not up.', zh: '移调音程（大二度）对了，但方向反了：B♭ 乐器实音比记谱低。', basso: 'A perfectly good major second. In the other direction.' },
+            'B3': { msg: 'Right letter (B), but C4 → B3 is only 1 semitone (Minor 2nd). Count two semitones down to B♭3.', zh: '字母对了，但 C4 到 B3 只降了 1 个半音（小二度）；大二度需要降 2 个半音到 B♭3。' },
+          },
+          mir: { type: 'transpose_builder', writtenName: 'C4', writtenKey: 'c/4', writtenMidi: 60, targetKey: 'bb/3', targetName: 'B♭3', targetMidi: 58, instrument: 'Clarinet in B♭ (down Major 2nd)' },
         },
         {
-          id: 'p3b', prompt: 'Note 2 — Written D4 sounds as:', marks: 1,
+          id: 'p3b', prompt: 'Note 2 (second note in the bar) — Sounds as:', marks: 1,
           opts: ['C4', 'E4', 'C♯4', 'B♭3'], ans: 'C4',
           rule: 'D4 down a Major 2nd (2 semitones, 1 letter step down) is C4.',
           zhRule: 'D4 向下移大二度（降两个半音、字母退一位）得到 C4。',
+          diagByChoice: {
+            'E4': { msg: 'You moved UP a Major 2nd instead of DOWN.', basso: 'A perfectly good major second. In the other direction.' },
+          },
         },
         {
-          id: 'p3c', prompt: 'Note 3 — Written E4 sounds as:', marks: 1,
+          id: 'p3c', prompt: 'Note 3 (third note in the bar) — Sounds as:', marks: 1,
           opts: ['D4', 'F♯4', 'D♯4', 'D♭4'], ans: 'D4',
           rule: 'E4 down a Major 2nd is D4.',
           zhRule: 'E4 向下移大二度得到 D4。',
+          diagByChoice: {
+            'F♯4': { msg: 'You moved UP a Major 2nd instead of DOWN.', basso: 'A perfectly good major second. In the other direction.' },
+          },
         },
       ],
     },
@@ -386,7 +396,7 @@
       zh: '升号调调号识别（最多 6 个升号）。',
       items: [
         {
-          id: 'k1a', prompt: 'Which MAJOR key has this key signature (5 sharps) in Bass clef?', marks: 1,
+          id: 'k1a', prompt: 'Which MAJOR key has this key signature?', marks: 1,
           score: { clef: 'bass', keySig: 'B', notes: [{ keys: ['b/2'], dur: 'w' }] },
           opts: ['B major', 'F♯ major', 'E major', 'G♯ major'], ans: 'B major',
           rule: '5 sharps (F♯ C♯ G♯ D♯ A♯): raise the last sharp (A♯) by a semitone → B major.',
@@ -400,7 +410,7 @@
       zh: '降号调调号识别（最多 6 个降号）。',
       items: [
         {
-          id: 'k2a', prompt: 'Which MINOR key shares this key signature (6 flats) in Alto clef?', marks: 1,
+          id: 'k2a', prompt: 'Which MINOR key shares this key signature?', marks: 1,
           score: { clef: 'alto', keySig: 'Gb', notes: [{ keys: ['e/4'], dur: 'w' }] },
           opts: ['E♭ minor', 'G♭ minor', 'B♭ minor', 'C♭ minor'], ans: 'E♭ minor',
           rule: '6 flats = G♭ major. Go down 3 semitones (minor 3rd) to find the relative minor → E♭ minor.',
@@ -414,7 +424,7 @@
       zh: '根据旋律中的临时变音记号与导音特征判断调性。',
       items: [
         {
-          id: 'k3a', prompt: 'Melody 1: Written with F♯, C♯, G♯ and an accidental E♯ resolving to F♯.', marks: 1,
+          id: 'k3a', prompt: 'Melody 1 — Identify the key of this melody.', marks: 1,
           score: { clef: 'treble', notes: [
             { keys: ['f#/4'], dur: 'q' }, { keys: ['a/4'], dur: 'q' }, { keys: ['c#/5'], dur: 'q' },
             { keys: ['e#/5'], dur: 'q' }, { keys: ['f#/5'], dur: 'h' },
@@ -425,7 +435,7 @@
           mir: { type: 'play_notes', label: 'Hear F♯ minor melody with E♯ leading note', midis: [66, 69, 73, 77, 78] },
         },
         {
-          id: 'k3b', prompt: 'Melody 2: Uses B♭, E♭, A♭, D♭, G♭ and outlines D♭ – F – A♭ – D♭.', marks: 1,
+          id: 'k3b', prompt: 'Melody 2 — Identify the key of this melody.', marks: 1,
           score: { clef: 'treble', notes: [
             { keys: ['db/4'], dur: 'q' }, { keys: ['f/4'], dur: 'q' }, { keys: ['ab/4'], dur: 'q' }, { keys: ['db/5'], dur: 'h' },
           ] },
@@ -434,7 +444,7 @@
           zhRule: '5 个降号且勾勒出清晰 D♭–F–A♭ 主三和弦，无 A♮ 导音，为 D♭ 大调。',
         },
         {
-          id: 'k3c', prompt: 'Melody 3: Uses B♭, E♭, A♭ with a raised B♮ resolving to C.', marks: 1,
+          id: 'k3c', prompt: 'Melody 3 — Identify the key of this melody.', marks: 1,
           score: { clef: 'treble', notes: [
             { keys: ['c/5'], dur: 'q' }, { keys: ['eb/5'], dur: 'q' }, { keys: ['d/5'], dur: 'q' }, { keys: ['bn/4'], dur: 'q' }, { keys: ['c/5'], dur: 'h' },
           ] },
@@ -469,16 +479,16 @@
       zh: '和声/旋律小调改错与半音阶规则。',
       items: [
         {
-          id: 'k5a', prompt: 'A harmonic minor ascending is written: A – B – C – D – E – F – G♮ – A. Which single note must be fixed?', marks: 1,
+          id: 'k5a', prompt: 'This ascending A harmonic minor scale contains ONE wrong note. Which single fix makes it correct?', marks: 1,
           score: { clef: 'treble', notes: [
             { keys: ['a/4'], dur: 'q' }, { keys: ['b/4'], dur: 'q' }, { keys: ['c/5'], dur: 'q' }, { keys: ['d/5'], dur: 'q' },
-            { keys: ['e/5'], dur: 'q' }, { keys: ['f/5'], dur: 'q' }, { keys: ['gn/5'], dur: 'q', color: '#D94E34' }, { keys: ['a/5'], dur: 'q' },
+            { keys: ['e/5'], dur: 'q' }, { keys: ['f/5'], dur: 'q' }, { keys: ['gn/5'], dur: 'q' }, { keys: ['a/5'], dur: 'q' },
           ] },
           opts: ['Raise G♮ to G♯ (7th degree)', 'Raise F to F♯ (6th degree)', 'Lower B to B♭ (2nd degree)', 'Lower C to C♭ (3rd degree)'],
           ans: 'Raise G♮ to G♯ (7th degree)',
           rule: 'Harmonic minor always raises the 7th degree by a semitone (G → G♯) to create the leading note.',
           zhRule: '和声小调必须升高第七级（G → G♯）形成导音。',
-          mir: { type: 'scale_fix', wrongMidis: [69, 71, 72, 74, 76, 77, 79, 81], rightMidis: [69, 71, 72, 74, 76, 77, 80, 81], noteName: 'G', rightAcc: '♯' },
+          mir: { type: 'scale_editor', scaleName: 'A Harmonic Minor', notes: ['a/4', 'b/4', 'c/5', 'd/5', 'e/5', 'f/5', 'g/5', 'a/5'], midis: [69, 71, 72, 74, 76, 77, 79, 81], targetIdx: 6, targetAcc: '#', baseNote: 'g/5', baseMidi: 79 },
         },
         {
           id: 'k5b', prompt: 'D melodic minor DESCENDING (without key signature): which pair of notes belongs on degrees 7 and 6?', marks: 1,
@@ -547,16 +557,18 @@
       zh: '精确命名音程（度数 + 性质），警惕增四度与减五度的等音陷阱。',
       items: [
         {
-          id: 'i1a', prompt: 'Interval A in Bass clef: C3 up to F♯3', marks: 1,
+          id: 'i1a', prompt: 'Interval A — Name this interval precisely (number and quality).', marks: 1,
           score: { clef: 'bass', notes: [{ keys: ['c/3'], dur: 'w' }, { keys: ['f#/3'], dur: 'w' }] },
           opts: ['Augmented 4th', 'Diminished 5th', 'Perfect 4th', 'Perfect 5th'], ans: 'Augmented 4th',
           rule: 'Count letters C–D–E–F = 4th. C–F is Perfect 4th (5 semitones); F♯ stretches it to 6 semitones → Augmented 4th.',
           zhRule: 'C 到 F 是四个字母（四度），比纯四度多一个半音即增四度；若是 C–G♭ 才是减五度。',
-          bassoTrap: 'enharmonic',
-          mir: { type: 'enharmonic_tritone', m1: 48, m2: 54 },
+          diagByChoice: {
+            'Diminished 5th': { msg: '6 semitones is right, but C–D–E–F spans 4 letters (a 4th), not 5 letters (C–G♭).', zh: '半音数（6 个）没错，但 C–D–E–F 是 4 个字母（四度），写成 C–G♭ 才是减五度。', basso: 'Same sound. Different paperwork.' },
+          },
+          mir: { type: 'enharmonic_editor', clef: 'bass', lowKey: 'c/3', lowName: 'C3', lowMidi: 48, startKey: 'gb/3', startLetter: 'g', startOct: 3, startAcc: 'b', targetLetter: 'f', targetOct: 3, targetAcc: '#', targetLabel: 'Augmented 4th (C3–F♯3)', startLabel: 'Diminished 5th (C3–G♭3)', targetMidi: 54 },
         },
         {
-          id: 'i1b', prompt: 'Interval B in Treble clef: E4 up to B♭4', marks: 1,
+          id: 'i1b', prompt: 'Interval B — Name this interval precisely.', marks: 1,
           score: { clef: 'treble', notes: [{ keys: ['e/4'], dur: 'w' }, { keys: ['bb/4'], dur: 'w' }] },
           opts: ['Diminished 5th', 'Augmented 4th', 'Perfect 5th', 'Minor 5th'], ans: 'Diminished 5th',
           rule: 'E–F–G–A–B = 5th. E–B is Perfect 5th (7 semitones); B♭ shrinks it to 6 semitones → Diminished 5th.',
@@ -571,7 +583,7 @@
       zh: '高音与中音谱号下的音程辨认。',
       items: [
         {
-          id: 'i2a', prompt: 'Treble clef: F4 up to C♯5', marks: 1,
+          id: 'i2a', prompt: 'Interval A — Name this interval precisely.', marks: 1,
           score: { clef: 'treble', notes: [{ keys: ['f/4'], dur: 'w' }, { keys: ['c#/5'], dur: 'w' }] },
           opts: ['Augmented 5th', 'Minor 6th', 'Perfect 5th', 'Major 6th'], ans: 'Augmented 5th',
           rule: 'F–G–A–B–C = 5th. F–C is Perfect 5th (7 semitones); C♯ makes 8 semitones → Augmented 5th (not Minor 6th).',
@@ -579,7 +591,7 @@
           mir: { type: 'play_interval', label: 'Hear F4–C♯5', m1: 65, m2: 73 },
         },
         {
-          id: 'i2b', prompt: 'Alto clef: B3 up to G4', marks: 1,
+          id: 'i2b', prompt: 'Interval B — Name this interval precisely.', marks: 1,
           score: { clef: 'alto', notes: [{ keys: ['b/3'], dur: 'w' }, { keys: ['g/4'], dur: 'w' }] },
           opts: ['Minor 6th', 'Major 6th', 'Augmented 5th', 'Perfect 5th'], ans: 'Minor 6th',
           rule: 'B–C–D–E–F–G = 6th. B major has G♯ (Major 6th); G♮ is 1 semitone smaller → Minor 6th (8 semitones).',
@@ -593,12 +605,14 @@
       zh: '复音程识别（超过一个八度，记得加上 7 度）。',
       items: [
         {
-          id: 'i3a', prompt: 'Bass clef: C3 up to E4 (over an octave)', marks: 1,
+          id: 'i3a', prompt: 'Interval A — Name this interval precisely.', marks: 1,
           score: { clef: 'bass', notes: [{ keys: ['c/3'], dur: 'w' }, { keys: ['e/4'], dur: 'w' }] },
           opts: ['Major 10th', 'Major 3rd', 'Minor 10th', 'Major 11th'], ans: 'Major 10th',
           rule: 'C3–C4 = octave (8) + 2 steps to E4 = 10th (or simple Major 3rd + 7 = Major 10th, 16 semitones).',
           zhRule: '复音程口诀：单音程度数 + 7。C3 到 E4 是大三度加八度 = 大十度（不是大三度，也不是大十一度）。',
-          bassoTrap: 'compound',
+          diagByChoice: {
+            'Major 3rd': { msg: 'Right quality and simple distance, but the upper note is more than an octave away (+7 → Major 10th).', basso: 'An octave appears to have gone missing.' },
+          },
           mir: { type: 'compound_octave', label: 'Compare Major 3rd (C3–E3) vs Major 10th (C3–E4)', base: 48, simple: 52, compound: 64 },
         },
         {
@@ -656,21 +670,21 @@
       zh: '终止式辨认（注意调性上下文如何改变完全相同的两个和弦）。',
       items: [
         {
-          id: 'c1a', prompt: 'In C MAJOR, a phrase ends with F major → C major (IV → I). Name the cadence.', marks: 1,
+          id: 'c1a', prompt: 'In C MAJOR, identify the cadence formed by these two chords.', marks: 1,
           score: { clef: 'treble', notes: [{ keys: ['f/4', 'a/4', 'c/5'], dur: 'h' }, { keys: ['e/4', 'g/4', 'c/5'], dur: 'h' }] },
           opts: ['Plagal cadence', 'Imperfect cadence', 'Perfect cadence'], ans: 'Plagal cadence',
           rule: 'In C major, F is IV and C is I. IV → I is a Plagal (“Amen”) cadence.',
           zhRule: '在 C 大调中，F→C 是 IV→I（下属到主），即变格终止（Plagal）。',
-          mir: { type: 'cadence_context' },
+          mir: { type: 'blind_cadence_lab' },
         },
         {
-          id: 'c1b', prompt: 'Now in F MAJOR, a phrase ends with the EXACT same chords: F major → C major (I → V). Name the cadence.', marks: 1,
+          id: 'c1b', prompt: 'Now in F MAJOR, a phrase ends with the EXACT same two chords (F major → C major). Name the cadence.', marks: 1,
           opts: ['Imperfect cadence', 'Plagal cadence', 'Perfect cadence'], ans: 'Imperfect cadence',
           rule: 'In F major, F is I and C is V. Any cadence ending on V is an Imperfect cadence.',
           zhRule: '换成 F 大调后，同样的 F→C 变成了 I→V，停在属和弦 V 上即不完全终止（Imperfect）。',
         },
         {
-          id: 'c1c', prompt: 'In G MAJOR, a phrase ends with D major → G major (V → I). Name the cadence.', marks: 1,
+          id: 'c1c', prompt: 'In G MAJOR, identify the cadence formed by these two chords.', marks: 1,
           score: { clef: 'treble', keySig: 'G', notes: [{ keys: ['d/4', 'f/4', 'a/4'], dur: 'h' }, { keys: ['d/4', 'g/4', 'b/4'], dur: 'h' }] },
           opts: ['Perfect cadence', 'Plagal cadence', 'Imperfect cadence'], ans: 'Perfect cadence',
           rule: 'V → I (Dominant to Tonic) creates the strongest sense of closure: Perfect cadence.',
@@ -685,7 +699,7 @@
       zh: '三和弦转位判断（永远只看最低实际音）。',
       items: [
         {
-          id: 'c2a', prompt: 'In C major, identify the chord & inversion of E3 – G3 – C4 (lowest note is E3).', marks: 1,
+          id: 'c2a', prompt: 'In C major, identify this triad and its inversion.', marks: 1,
           score: { clef: 'bass', notes: [{ keys: ['e/3', 'g/3', 'c/4'], dur: 'w' }] },
           opts: ['Ib', 'Ia', 'Ic', 'Vb'], ans: 'Ib',
           rule: 'Notes C–E–G form chord I in C major; the 3rd (E) is in the bass → 1st inversion = Ib.',
@@ -693,7 +707,7 @@
           mir: { type: 'play_prog', label: 'Hear Ia (C–E–G) vs Ib (E–G–C) vs Ic (G–C–E)', chords: [[48, 52, 55, 60], [52, 55, 60, 64], [55, 60, 64, 67]] },
         },
         {
-          id: 'c2b', prompt: 'In G major, identify D3 – G3 – B3 (lowest note is D3).', marks: 1,
+          id: 'c2b', prompt: 'In G major, identify this triad and its inversion.', marks: 1,
           score: { clef: 'bass', keySig: 'G', notes: [{ keys: ['d/3', 'g/3', 'b/3'], dur: 'w' }] },
           opts: ['Ic', 'Va', 'Ib', 'IVc'], ans: 'Ic',
           rule: 'Notes G–B–D form chord I in G major; the 5th (D) is in the bass → 2nd inversion = Ic.',
@@ -768,7 +782,7 @@
           ans: 'Dying away (slower & softer)',
           rule: 'Morendo literally means “dying away” — gradually becoming softer and often slightly slower.',
           zhRule: 'morendo 意为“逐渐消逝”（音量渐弱且通常略渐慢）。点击下方对比听原速与 morendo 示范。',
-          mir: { type: 'morendo_cmp' },
+          mir: { type: 'term_toggle_lab' },
         },
         {
           id: 't1b', prompt: 'What does the German term "ruhig" mean?', marks: 1,
@@ -874,7 +888,7 @@
           opts: ['G major', 'E minor', 'D major', 'C major'], ans: 'G major',
           rule: 'One sharp (F♯), no D♯ leading note for E minor, and a clear V → I close onto G in bar 8 = G major.',
           zhRule: '一个升号 F♯，全曲无 E 小调导音 D♯，且第 7–8 小节以 F♯ 导音收束于主音 G，确定为 G 大调。',
-          mir: { type: 'play_notes', label: 'Hear Bars 1–4 of the excerpt', midis: [74, 71, 72, 74, 76, 74, 72, 69, 71, 72, 71], spacing: 0.34 },
+          mir: { type: 'score_evidence_lab', barsDesc: ['Bars 1–4: 1 sharp (F♯), opens D–B–C–D–E–D', 'Bar 6 beat 3: G5 (highest note)', 'Bar 7: F♯5 leading note outlines D7 (V7)', 'Bar 8: G4 tonic close (lowest note)'], highestBar: 6, keyEvidenceBar: 7 },
         },
         {
           id: 'm1b', prompt: 'What is the HIGHEST sounding note in the entire melody?', marks: 1,
@@ -897,10 +911,10 @@
           zhRule: '最低音落在第 8 小节第二线的 G4。',
         },
         {
-          id: 'm2b', prompt: 'What is the melodic interval from the very first note (D5, bar 1) up to the highest note (G5, bar 6)?', marks: 1,
+          id: 'm2b', prompt: 'What is the melodic interval from bar 1 (beat 1) up to bar 6 (beat 3)?', marks: 1,
           opts: ['Perfect 4th', 'Perfect 5th', 'Major 3rd', 'Augmented 4th'], ans: 'Perfect 4th',
-          rule: 'D5 – E5 – F♯5 – G5 = 4 letter names, 5 semitones → Perfect 4th.',
-          zhRule: 'D5 到 G5 为四个音名、五个半音，即纯四度。',
+          rule: 'Bar 1 beat 1 is D5 and bar 6 beat 3 is G5: D–E–F♯–G = 4 letter names, 5 semitones → Perfect 4th.',
+          zhRule: '第 1 小节第 1 拍 D5 到第 6 小节第 3 拍 G5 为四个音名、五个半音，即纯四度。',
         },
       ],
     },
@@ -917,10 +931,10 @@
           zhRule: '只有第 4 小节与第 8 小节是满三拍的附点二分音符（第 2、6 小节是二分+四分）。',
         },
         {
-          id: 'm3b', prompt: 'In bar 7, beat 1 is F♯5. Which scale degree of G major is F♯?', marks: 1,
+          id: 'm3b', prompt: 'What is the technical scale-degree name of the note on bar 7, beat 1 in this key?', marks: 1,
           opts: ['Leading note (7th)', 'Submediant (6th)', 'Dominant (5th)', 'Subdominant (4th)'], ans: 'Leading note (7th)',
-          rule: 'In G major, F♯ is the 7th degree (Leading note).',
-          zhRule: 'G 大调中 F♯ 是第七级导音（Leading note）。',
+          rule: 'Bar 7 beat 1 is F♯5 — the 7th degree (Leading note) of G major.',
+          zhRule: '第 7 小节第 1 拍为 F♯5，是 G 大调第七级导音（Leading note）。',
         },
       ],
     },
@@ -938,9 +952,9 @@
           zhRule: 'Allegretto 意为“小快板/稍快”，比 Allegro 略从容。',
         },
         {
-          id: 'm4b', prompt: 'Bar 7 outlines D7 (F♯–E–D–C–A) resolving to G in bar 8. Which cadence ends the piece?', marks: 1,
-          opts: ['Perfect cadence (V → I)', 'Plagal cadence (IV → I)', 'Imperfect cadence (I → V)'], ans: 'Perfect cadence (V → I)',
-          rule: 'Dominant 7th (D7 = V7) resolving to Tonic (G = I) is a classic Perfect cadence.',
+          id: 'm4b', prompt: 'Look at the harmonic outline of bar 7 moving into bar 8. Which cadence ends the piece?', marks: 1,
+          opts: ['Perfect cadence', 'Plagal cadence', 'Imperfect cadence'], ans: 'Perfect cadence',
+          rule: 'Bar 7 outlines D7 (V7) resolving to G (I) in bar 8 — a classic Perfect cadence.',
           zhRule: '第 7 小节勾勒属七和弦 D7（V7）并解决至第 8 小节主音 G（I），为完全终止。',
           mir: { type: 'play_prog', label: 'Hear Bars 7–8 cadence (V7 → I)', chords: [[50, 57, 60, 66], [55, 59, 62, 67]] },
         },
@@ -968,48 +982,83 @@
     },
   ];
 
-  // Save the Pass (47 -> 50): 3 realistic 1-mark examiner fixes (PDF P17)
+  // Save the Pass (47 -> 50): 3 realistic 1-mark examiner fixes with red-marked VexFlow snippets & error-specific feedback
   const SAVE_THE_PASS = [
     {
       id: 'sp1',
       title: 'Fix #1 · D Harmonic Minor Ascending',
-      given: 'Basso wrote: D – E – F – G – A – B♭ – C♮ – D',
-      prompt: 'Which single change recovers 1 mark?',
-      opts: ['Raise C♮ → C♯ (7th degree)', 'Raise B♭ → B♮', 'Lower F → F♭'],
-      ans: 'Raise C♮ → C♯ (7th degree)',
+      given: 'Red mark on the 7th degree of Basso’s scale:',
+      score: { clef: 'treble', scale: 1.02, barWidth: 235, height: 102, notes: [
+        { keys: ['a/4'], dur: 'q' }, { keys: ['bb/4'], dur: 'q' },
+        { keys: ['cn/5'], dur: 'q', color: '#D94E34', label: '✗' }, { keys: ['d/5'], dur: 'q' },
+      ] },
+      fixedScore: { clef: 'treble', scale: 1.02, barWidth: 235, height: 102, notes: [
+        { keys: ['a/4'], dur: 'q' }, { keys: ['bb/4'], dur: 'q' },
+        { keys: ['c#/5'], dur: 'q', color: '#1E7F5C', label: '✓' }, { keys: ['d/5'], dur: 'q' },
+      ] },
+      prompt: 'Fix the red note to recover 1 mark:',
+      opts: ['Raise B♭ → B♮', 'Raise C♮ → C♯', 'Lower D → D♭'],
+      ans: 'Raise C♮ → C♯',
+      wrongHints: {
+        'Raise B♭ → B♮': 'Raising degree 6 creates melodic minor — harmonic minor only raises degree 7 (C♮ → C♯).',
+        'Lower D → D♭': 'Never alter the tonic D! Raise the 7th degree below it instead.',
+      },
       explain: 'Harmonic minor always raises the 7th degree: C♮ → C♯ (+1 mark).',
     },
     {
       id: 'sp2',
       title: 'Fix #2 · B♭ Clarinet Written C4 → Sounding',
-      given: 'Basso answered: D4 (moved UP a Major 2nd)',
-      prompt: 'How do you fix Basso’s answer?',
-      opts: ['Move DOWN to B♭3', 'Keep D4 (already right)', 'Move DOWN to A♯3'],
+      given: 'Basso moved UP to D4 (red mark):',
+      score: { clef: 'treble', scale: 1.06, barWidth: 225, height: 102, notes: [
+        { keys: ['c/4'], dur: 'h', label: 'Written' },
+        { keys: ['d/4'], dur: 'h', color: '#D94E34', label: 'Basso ✗' },
+      ] },
+      fixedScore: { clef: 'treble', scale: 1.06, barWidth: 225, height: 102, notes: [
+        { keys: ['c/4'], dur: 'h', label: 'Written' },
+        { keys: ['bb/3'], dur: 'h', color: '#1E7F5C', label: 'B♭3 ✓' },
+      ] },
+      prompt: 'Replace Basso’s D4 with the right sounding pitch:',
+      opts: ['Move DOWN to A♯3', 'Keep D4 (already right)', 'Move DOWN to B♭3'],
       ans: 'Move DOWN to B♭3',
+      wrongHints: {
+        'Move DOWN to A♯3': 'Right piano key, wrong letter name! Down a 2nd from C must use the letter B → B♭3.',
+        'Keep D4 (already right)': 'Written → Sounding for B♭ instruments moves DOWN a Major 2nd, not up.',
+      },
       explain: 'Written → Sounding moves DOWN a Major 2nd: C4 → B♭3 (+1 mark).',
     },
     {
       id: 'sp3',
       title: 'Fix #3 · 3/4 Bar with Beats 2 & 3 Silent',
-      given: 'Basso drew: 1 crotchet + 1 minim rest',
-      prompt: 'How should beats 2 & 3 be notated?',
-      opts: ['Two separate crotchet rests', 'One dotted crotchet rest', 'Leave the minim rest'],
+      given: 'Basso merged beats 2 & 3 into a minim rest:',
+      score: { clef: 'treble', timeSig: '3/4', scale: 1.06, barWidth: 220, height: 102, notes: [
+        { keys: ['g/4'], dur: 'q' }, { keys: ['b/4'], dur: 'hr', color: '#D94E34', label: '✗' },
+      ] },
+      fixedScore: { clef: 'treble', timeSig: '3/4', scale: 1.06, barWidth: 220, height: 102, notes: [
+        { keys: ['g/4'], dur: 'q' }, { keys: ['b/4'], dur: 'qr', color: '#1E7F5C' }, { keys: ['b/4'], dur: 'qr', color: '#1E7F5C', label: '✓' },
+      ] },
+      prompt: 'Fix beats 2 & 3 on the staff:',
+      opts: ['One dotted crotchet rest', 'Two separate crotchet rests', 'Leave the minim rest'],
       ans: 'Two separate crotchet rests',
+      wrongHints: {
+        'One dotted crotchet rest': 'A dotted crotchet rest is only 1.5 beats — the bar would be short by a quaver.',
+        'Leave the minim rest': 'In 3/4, never combine weak beats 2 & 3 into a single minim rest.',
+      },
       explain: 'Never combine beats 2 and 3 into a minim rest in 3/4 (+1 mark).',
     },
   ];
 
-  // Restrained Basso Copy Library (PDF P18 — NEVER fires on 49/75!)
+  // Restrained Basso Copy Library (PDF P18 + Review P5/P7 — NEVER fires on <50 or mismatched traps!)
   const BASSO_QUIPS = {
     dist: { en: 'I shall have to find something harder.', zh: '看来得找点更难的了。' },
     merit: { en: 'Rather good, actually.', zh: '说真的，相当不错。' },
     pass: { en: 'A pass. Precisely what was required.', zh: '及格。刚好符合要求。' },
-    examinerPass: { en: 'I had every confidence in your marking.', zh: '我一直相信你的阅卷水平。' },
+    examinerPass: { en: 'A pass. Precisely as planned.', zh: '及格。分毫不差。' },
     traps: {
       rest: { en: 'Silence counts, too.', zh: '沉默也得算拍。' },
       enharmonic: { en: 'Same sound. Different paperwork.', zh: '声音一样，写法另算。' },
+      spelling: { en: 'You’ve found the right key. Now give it the right name.', zh: '琴键找对了，给它换个正确的名字。' },
       compound: { en: 'An octave appears to have gone missing.', zh: '好像少了一个八度。' },
-      transpose: { en: 'Right distance. Wrong direction.', zh: '距离对了，方向反了。' },
+      transpose: { en: 'A perfectly good major second. In the other direction.', zh: '很标准的大二度——不过方向反了。' },
     },
   };
 

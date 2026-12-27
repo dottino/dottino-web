@@ -189,5 +189,35 @@
     });
   }
 
-  window.TheoryPiano = { stop, playInterval, playNotes, playProgression, playMorendo, playRhythmPattern };
+  function playTermDemo(mode) {
+    stop(); unlock();
+    const myGen = gen;
+    const line = [69, 67, 65, 64, 62, 60, 57];
+    return loadAll(line).then(() => {
+      if (myGen !== gen) return;
+      let t = 0.05;
+      line.forEach((m, i) => {
+        let sp = 0.34, vel = 0.72, dur = 0.32;
+        if (mode === 'morendo') {
+          sp = 0.34 + i * 0.085;
+          vel = Math.max(0.16, 0.80 - i * 0.105);
+          dur = i === line.length - 1 ? 1.15 : sp * 0.92;
+        } else if (mode === 'stringendo') {
+          sp = Math.max(0.16, 0.42 - i * 0.042);
+          vel = Math.min(0.92, 0.62 + i * 0.045);
+          dur = sp * 0.88;
+        } else if (mode === 'staccato') {
+          sp = 0.34;
+          vel = 0.76;
+          dur = 0.10;
+        } else {
+          dur = i === line.length - 1 ? 0.95 : 0.31;
+        }
+        note(m, t, vel, dur);
+        t += sp;
+      });
+    });
+  }
+
+  window.TheoryPiano = { stop, playInterval, playNotes, playProgression, playMorendo, playRhythmPattern, playTermDemo };
 })();
