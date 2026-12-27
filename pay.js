@@ -9,18 +9,20 @@
     prices: {
       g3: 'pri_01m8bg0tj57y48h8kyngp5wdvg',          // Grade 3 Aural Pack, £15 one-time (live)
       g4: 'pri_01m65ffd1mtr2r0fgsz558c3f5',          // Grade 4 Aural Pack, £15 one-time (live)
-      g5: 'pri_01m8bfzmqphjj50jy12eykbgkx'           // Grade 5 Aural Pack, £15 one-time (live)
+      g5: 'pri_01m8bfzmqphjj50jy12eykbgkx',          // Grade 5 Aural Pack, £15 one-time (live)
+      theory5: 'pri_01mavxnjx8ee6bkyg5yq0w1v4c'      // Grade 5 Theory Mastery Pack, £39 one-time (live)
     }
   };
   // sandbox values, kept for reference: token test_71993bc3ba8caec8a5d63f51608, price pri_01m5y173swe9wpr5538rp338ee
   const LIVE = {
-    prices: { g3: 'pri_01m8bg0tj57y48h8kyngp5wdvg', g4: 'pri_01m65ffd1mtr2r0fgsz558c3f5', g5: 'pri_01m8bfzmqphjj50jy12eykbgkx' },
-    products: { g3: 'pro_01m8bfv4np85bspsgkjb4jfxvk', g4: 'pro_01m65fe6fwa0yxvcv4ym9qq5wv', g5: 'pro_01m8bfvp20s6fvn98sd6gy1g75' }
+    prices: { g3: 'pri_01m8bg0tj57y48h8kyngp5wdvg', g4: 'pri_01m65ffd1mtr2r0fgsz558c3f5', g5: 'pri_01m8bfzmqphjj50jy12eykbgkx', theory5: 'pri_01mavxnjx8ee6bkyg5yq0w1v4c' },
+    products: { g3: 'pro_01m8bfv4np85bspsgkjb4jfxvk', g4: 'pro_01m65fe6fwa0yxvcv4ym9qq5wv', g5: 'pro_01m8bfvp20s6fvn98sd6gy1g75', theory5: 'pro_01mavxkmqx1p6eh32zd0kbxxwg' }
   };
   const LKEY = 'dottino:license';
   let testMode = false, pendingGrade = 4;
   try { const sp = new URLSearchParams(location.search); if (sp.get('paytest') === '1') sessionStorage.setItem('dottino:paytest', '1'); testMode = sessionStorage.getItem('dottino:paytest') === '1'; } catch (e) { /* ignore */ }
   const active = () => CFG.SELLING || testMode;
+  const keyOf = (id) => (typeof id === 'string' && isNaN(+id)) ? id : String(+id || 4);
 
   function readLicense() {
     try {
@@ -28,8 +30,9 @@
       if (!l) return null;
       const now = Date.now();
       if (l.expByGrade) {
-        const activeGrades = Object.keys(l.expByGrade).map(Number).filter(g => l.expByGrade[g] > now).sort((a, b) => a - b);
-        return activeGrades.length ? Object.assign({}, l, { grades: activeGrades }) : null;
+        const activeKeys = Object.keys(l.expByGrade).filter(k => l.expByGrade[k] > now);
+        const activeGrades = activeKeys.filter(k => !isNaN(+k)).map(Number).sort((a, b) => a - b);
+        return activeKeys.length ? Object.assign({}, l, { grades: activeGrades, products: activeKeys }) : null;
       }
       return l.exp > now ? l : null;
     } catch (e) { return null; }
@@ -40,24 +43,26 @@
     const expByGrade = {};
     if (prev) {
       if (prev.expByGrade) Object.assign(expByGrade, prev.expByGrade);
-      else (prev.grades || []).forEach(g => { expByGrade[g] = prev.exp || 0; });
+      else (prev.grades || []).forEach(g => { expByGrade[String(g)] = prev.exp || 0; });
     }
     if (lic.expByGrade) {
-      Object.keys(lic.expByGrade).forEach(g => { expByGrade[g] = Math.max(expByGrade[g] || 0, lic.expByGrade[g] || 0); });
+      Object.keys(lic.expByGrade).forEach(g => { expByGrade[String(g)] = Math.max(expByGrade[String(g)] || 0, lic.expByGrade[g] || 0); });
     } else {
-      (lic.grades || []).forEach(g => { expByGrade[g] = Math.max(expByGrade[g] || 0, lic.exp || 0); });
+      (lic.grades || []).forEach(g => { expByGrade[String(g)] = Math.max(expByGrade[String(g)] || 0, lic.exp || 0); });
     }
     const now = Date.now();
     lic.expByGrade = expByGrade;
-    lic.grades = Object.keys(expByGrade).map(Number).filter(g => expByGrade[g] > now).sort((a, b) => a - b);
+    const activeKeys = Object.keys(expByGrade).filter(k => expByGrade[k] > now);
+    lic.grades = activeKeys.filter(k => !isNaN(+k)).map(Number).sort((a, b) => a - b);
+    lic.products = activeKeys;
     lic.exp = Math.max(0, ...Object.values(expByGrade));
     saveLicense(lic);
   }
   function hasAccess(grade) {
-    const l = readLicense(), g = +grade;
+    const l = readLicense(), k = keyOf(grade);
     if (!l) return false;
-    if (l.expByGrade) return (l.expByGrade[g] || 0) > Date.now();
-    return (l.grades || []).indexOf(g) >= 0;
+    if (l.expByGrade) return (l.expByGrade[k] || 0) > Date.now();
+    return (l.grades || []).map(String).indexOf(k) >= 0;
   }
 
   let ready = null, onDone = null;
@@ -89,19 +94,25 @@
     let lic = null;
     try { const r = await post('paddle-verify', { transactionId: txn }); if (r.ok) lic = r.license; } catch (e) { /* server not available yet */ }
     if (!lic && CFG.env === 'sandbox' && txn) { // sandbox only: unlock on this device so the flow can be tested before the server is live
-      lic = { grades: [pendingGrade], exp: Date.now() + 183 * 864e5, email: (data.customer && data.customer.email) || '', txn, verified: false };
+      const exp = Date.now() + 183 * 864e5;
+      lic = { expByGrade: { [String(pendingGrade)]: exp }, exp, email: (data.customer && data.customer.email) || '', txn, verified: false };
     }
     if (lic) mergeLicense(lic);
-    try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'event/purchase-g' + pendingGrade, title: 'purchase', event: true }); } catch (e) { /* ignore */ }
+    const evKey = isNaN(+pendingGrade) ? pendingGrade : ('g' + pendingGrade);
+    try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'event/purchase-' + evKey, title: 'purchase', event: true }); } catch (e) { /* ignore */ }
     if (onDone) onDone(!!lic);
   }
   async function buy(grade, opts) {
-    pendingGrade = +grade || 4;
+    const isNamed = typeof grade === 'string' && isNaN(+grade);
+    pendingGrade = isNamed ? grade : (+grade || 4);
+    const priceKey = isNamed ? pendingGrade : ('g' + pendingGrade);
+    const priceId = CFG.prices[priceKey];
+    if (!priceId) throw new Error('Price ID not configured for ' + priceKey);
     onDone = opts && opts.onDone;
-    try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'event/checkout/open-g' + pendingGrade, title: 'checkout open g' + pendingGrade, event: true }); } catch (e) { /* ignore */ }
+    try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'event/checkout/open-' + priceKey, title: 'checkout open ' + priceKey, event: true }); } catch (e) { /* ignore */ }
     const P = await load();
     P.Checkout.open({
-      items: [{ priceId: CFG.prices['g' + pendingGrade], quantity: 1 }],
+      items: [{ priceId, quantity: 1 }],
       customData: { grade: String(pendingGrade), ref: (opts && opts.ref) || '' },
       settings: { displayMode: 'overlay', theme: 'light', locale: (opts && opts.lang === 'zh') ? 'zh-Hans' : 'en' }
     });

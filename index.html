@@ -419,6 +419,7 @@ p { margin: 0; }
   <header class="top">
     <div class="brand"><b>Dott<i>i</i>no</b><span id="t-with">with Basso</span></div>
     <div class="toggles nav">
+      <a class="l home-only" href="/theory/" data-t="navTheory" style="color:#103F35">Grade 5 Theory</a>
       <a class="l home-only" href="#path" data-t="navPath">The path</a>
       <a class="l home-only" href="#report" data-t="navParents">For parents</a>
       <a class="l home-only" href="#pricing" data-t="navPricing">Pricing</a>
@@ -431,6 +432,7 @@ p { margin: 0; }
       <a class="btn-a ink home-only" href="/aural" data-t="startFree" style="padding:9px 18px">Start free</a>
     </div>
   </header>
+  <a class="chal-bar home-only" id="theory-bar" href="/theory/" style="background:#103F35;color:#FFFDF9;border-color:#0A2B24"><span class="cb-badge" style="background:#E6BE6A;color:#0A2B24">NEW · Grade 5 Theory</span><span class="cb-t" data-t="theoryBar">Preparing for ABRSM Grade 5 Music Theory? Free 15-min diagnostic &amp; 75-mark mock exam</span><span class="cb-go" style="color:#E6BE6A" aria-hidden="true">→</span></a>
   <a class="chal-bar home-only" id="chal-bar" href="/play"><span class="cb-badge">Basso Challenge</span><span class="cb-t" data-t="chalBar">Came from a Basso Challenge video? Play it here</span><span class="cb-go" aria-hidden="true">→</span></a>
 
   <!-- HOME -->
@@ -871,7 +873,7 @@ const DAY_NO = Math.max(1, Math.floor((Date.UTC(now.getFullYear(), now.getMonth(
 // ---------- text ----------
 const T = {
   en: {
-    chalBar: 'Came from a Basso Challenge video? Play it here', navPath: 'The path', navParents: 'For parents', navPricing: 'Pricing', startFree: 'Start free', backHome: '← Dottino home',
+    chalBar: 'Came from a Basso Challenge video? Play it here', theoryBar: 'Preparing for ABRSM Grade 5 Music Theory? Free 15-min diagnostic & 75-mark mock exam', navTheory: 'Grade 5 Theory', navPath: 'The path', navParents: 'For parents', navPricing: 'Pricing', startFree: 'Start free', backHome: '← Dottino home',
     hEyebrow: 'Ear-training app · Grades 3–5 aural', hTitle: 'Hear what<br>you play.', hSub: 'Most children who guess in aural tests were never shown what to listen for. Basso shows them, one small step at a time.',
     hCta: 'Start Foundations free', hNote: 'No sign-up · 10 minutes · any phone or tablet', hBubble: '', gHi: 'Hi! I’m Basso. Ready, little listener?', gAsk: 'I’ll play two notes. Can you hear which way they go?', gPlay: '▶ Play', gSound: '🔊 Sound on? On iPhone, check the silent switch too.',
     gCue: 'Listen carefully…', gWhich: 'Which way did my notes go?', gHigher: 'Higher', gLower: 'Lower', gReplay: '▶ Listen again', gSee: 'Can’t hear it? See the notes',
@@ -947,7 +949,7 @@ const T = {
     wlBad: 'Please enter a valid email address.', wlOk: 'Thank you. One email when the plans open, nothing else.', wlPreview: 'This preview can\u2019t send emails. On dottino.app this will save your place.'
   },
   zh: {
-    chalBar: '从 Basso 挑战视频来的？点这里玩', navPath: '学习路线', navParents: '给家长', navPricing: '价格', startFree: '免费开始', backHome: '← 回到 Dottino 首页',
+    chalBar: '从 Basso 挑战视频来的？点这里玩', theoryBar: '备考英皇五级乐理？免费 15 分钟诊断 & 75 分全真线上模拟考', navTheory: '五级乐理', navPath: '学习路线', navParents: '给家长', navPricing: '价格', startFree: '免费开始', backHome: '← 回到 Dottino 首页',
     hEyebrow: '听力训练软件 · 3–5 级听力', hTitle: '听见你弹的<br>每个音。', hSub: '很多孩子听力考试靠猜，是因为从来没人告诉他们该听什么。Basso 带着孩子，一小步一小步学会听。',
     hCta: '免费开始基础练习', hNote: '不用注册 · 10 分钟 · 手机平板都能用', hBubble: '', gHi: '你好！我是谱兽 Basso。准备好了吗，小小聆听者？', gAsk: '我来弹两个音，你能听出它们往哪里走吗？', gPlay: '▶ 播放', gSound: '🔊 打开声音了吗？iPhone 还要检查侧面的静音键。',
     gCue: '仔细听……', gWhich: '我的音往哪里走了？', gHigher: '更高', gLower: '更低', gReplay: '▶ 再听一次', gSee: '听不清？看看音符',
