@@ -80,11 +80,19 @@
     const bars = spec.bars || [{ notes: spec.notes || [], beams: spec.beams, tuplets: spec.tuplets }];
     const scale = spec.scale || 1.36;
     const barCount = bars.length;
-    const baseBarW = spec.barWidth || (barCount === 1 ? 300 : barCount === 2 ? 235 : 190);
+    const maxNotesInBar = bars.reduce((mx, b) => Math.max(mx, (b.notes || []).length), 0);
+    const hasLabels = bars.some((b) => (b.notes || []).some((n) => !!n.label));
+    const hasLowTreble = (spec.clef || 'treble') === 'treble' && bars.some((b) => (b.notes || []).some((n) => (n.keys || []).some((k) => /\/[23]$/.test(k))));
+    const minAutoBarW = barCount === 1
+      ? Math.max(300, maxNotesInBar * 44 + 46)
+      : (barCount === 2 ? 235 : 190);
+    const baseBarW = Math.max(spec.barWidth || 0, minAutoBarW);
     const leftPad = 14;
     const firstExtra = (spec.keySig && spec.keySig !== 'C' ? 56 : 16) + (spec.timeSig ? 34 : 0) + 34;
-    const totalW = spec.width || (leftPad * 2 + firstExtra + barCount * baseBarW);
-    const totalH = spec.height || 132;
+    const computedW = leftPad * 2 + firstExtra + barCount * baseBarW;
+    const totalW = spec.width ? Math.max(spec.width, computedW) : computedW;
+    const minH = (hasLabels && hasLowTreble) ? 150 : ((hasLabels || hasLowTreble) ? 138 : 132);
+    const totalH = Math.max(spec.height || 132, minH);
 
     const renderer = new vf.Renderer(container, vf.Renderer.Backends.SVG);
     renderer.resize(Math.round(totalW * scale), Math.round(totalH * scale));

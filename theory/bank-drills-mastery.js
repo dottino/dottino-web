@@ -54,7 +54,7 @@
           diagByChoice: {
             'One minim rest': { msg: 'A minim rest hides the middle of the 4/4 bar (between beats 2 and 3). Keep beats 2 and 3 visibly separated.', basso: 'Silence counts, too.' },
           },
-          mir: { type: 'rhythm_fix_78' },
+          mir: { type: 'rhythm_fix_44_rest' },
         },
       ],
     },
@@ -186,7 +186,7 @@
           opts: ['Raise C♮ to C♯', 'Raise B♭ to B♮', 'Lower F to F♭', 'No accidental needed'], ans: 'Raise C♮ to C♯',
           rule: 'Harmonic minor raises the 7th degree (C → C♯) both ascending and descending.',
           zhRule: 'D 和声小调必须升高第七级 C → C♯。',
-          mir: { type: 'scale_editor', scaleName: 'D Harmonic Minor', notes: ['d/4', 'e/4', 'f/4', 'g/4', 'a/4', 'bb/4', 'c/5', 'd/5'], midis: [62, 64, 65, 67, 69, 70, 72, 74], targetIdx: 6, targetAcc: '#', baseNote: 'c/5', baseMidi: 72 },
+          mir: { type: 'scale_editor', scaleName: 'D Harmonic Minor', notes: ['d/4', 'e/4', 'f/4', 'g/4', 'a/4', 'bb/4', 'c/5', 'd/5'], midis: [62, 64, 65, 67, 69, 70, 72, 74], targetIdx: 6, targetAcc: '#', deg6KeySig: 'b', deg6Raised: 'n', deg6RaisedLabel: 'Raise 6th (B♮)' },
         },
         {
           id: 'dr_k2b', prompt: 'In A melodic minor DESCENDING, which notes occupy degrees 7 and 6?', marks: 1,
@@ -487,12 +487,14 @@
         { keys: ['b/4'], dur: '8' }, { keys: ['b/4'], dur: '8' },
       ], beams: [[0, 2], [3, 4], [5, 6]] },
       opts: ['7/8', '6/8', '9/8', '5/8'], ans: '7/8',
+      wrongHint: 'Count how many quavers sit in each beamed group (3 + 2 + 2), then add all three groups together.',
       rule: '7 quavers beamed 3 + 2 + 2 = irregular 7/8.',
     },
     {
       id: 'un_r2', sec: 1, errTag: 'rhythm_grouping',
       prompt: 'Unseen Check · In 3/4 time, beat 1 has a crotchet and beats 2 & 3 are silent. Choose the valid rest grouping.',
       opts: ['Two separate crotchet rests', 'One minim rest', 'One dotted crotchet rest + quaver rest'], ans: 'Two separate crotchet rests',
+      wrongHint: 'In triple time (3/4), never merge weak beats 2 and 3 into a single rest.',
       rule: 'Never merge beats 2 & 3 in triple time.',
     },
     // Sec 2 Pitch / Transposition
@@ -501,6 +503,7 @@
       prompt: 'Unseen Check · A Clarinet in B♭ plays this written note. Choose its exact SOUNDING pitch.',
       score: { clef: 'treble', notes: [{ keys: ['f/4'], dur: 'w' }] },
       opts: ['E♭4', 'G4', 'D♯4', 'E♮4'], ans: 'E♭4',
+      wrongHint: 'Clarinet in B♭ sounds a Major 2nd LOWER than written: step down 1 letter from F to E, and count 2 semitones.',
       rule: 'F4 down a Major 2nd = E♭4 (letter down from F is E, 2 semitones → E♭4, never D♯4).',
     },
     {
@@ -508,6 +511,7 @@
       prompt: 'Unseen Check · Name this note in Alto clef.',
       score: { clef: 'alto', notes: [{ keys: ['a/3'], dur: 'w' }] },
       opts: ['A3', 'C4', 'F3', 'G3'], ans: 'A3',
+      wrongHint: 'In Alto clef, the middle (3rd) line is C4 — count down one line from C4.',
       rule: 'Alto clef line 3 = C4 → line 2 = A3.',
     },
     // Sec 3 Keys & Scales
@@ -515,6 +519,7 @@
       id: 'un_k1', sec: 3, errTag: 'minor_scales',
       prompt: 'Unseen Check · In E harmonic minor ascending, which accidental must be added on the 7th degree?',
       opts: ['D♯', 'D♮', 'C♯', 'D𝄪'], ans: 'D♯',
+      wrongHint: 'Harmonic minor raises the 7th scale degree (one letter below E) by a semitone.',
       rule: 'E minor has F♯; harmonic minor raises the 7th degree D → D♯.',
     },
     {
@@ -522,14 +527,16 @@
       prompt: 'Unseen Check · Which MAJOR key has this key signature?',
       score: { clef: 'treble', keySig: 'E', notes: [{ keys: ['e/4'], dur: 'w' }] },
       opts: ['E major', 'A major', 'B major', 'D major'], ans: 'E major',
+      wrongHint: 'Find the last sharp (F♯ C♯ G♯ D♯) and move up one semitone for the Major tonic.',
       rule: '4 sharps (last sharp D♯ + 1 semitone) = E major.',
     },
-    // Sec 4 Intervals (also used as Step 4 of Hero Signature Challenge!)
+    // Sec 4 Intervals
     {
       id: 'un_i1', sec: 4, errTag: 'enharmonic',
       prompt: 'Unseen Check · Name this interval precisely (zero note hints).',
       score: { clef: 'bass', notes: [{ keys: ['d/3'], dur: 'w' }, { keys: ['ab/3'], dur: 'w' }] },
       opts: ['Diminished 5th', 'Augmented 4th', 'Perfect 5th', 'Minor 5th'], ans: 'Diminished 5th',
+      wrongHint: 'Count inclusive letter names on the Bass staff first (D–E–F–G–A = 5th), then count semitones.',
       rule: 'D3–A♭3 spans 5 letters (D–E–F–G–A) and 6 semitones → Diminished 5th (not Augmented 4th D–G♯).',
     },
     {
@@ -537,6 +544,7 @@
       prompt: 'Unseen Check · Name this compound interval.',
       score: { clef: 'bass', notes: [{ keys: ['f/2'], dur: 'w' }, { keys: ['a/3'], dur: 'w' }] },
       opts: ['Major 10th', 'Major 3rd', 'Minor 10th', 'Perfect 11th'], ans: 'Major 10th',
+      wrongHint: 'Notice the upper note is more than an octave above the lower note: take the simple interval and add 7.',
       rule: 'F2–A2 is Major 3rd; add an octave (+7) = Major 10th.',
     },
     // Sec 5 Chords
@@ -544,6 +552,7 @@
       id: 'un_c1', sec: 5, errTag: 'cadence_harmony',
       prompt: 'Unseen Check · In D MAJOR, a phrase closes with A major → D major. Name the cadence.',
       opts: ['Perfect cadence', 'Plagal cadence', 'Imperfect cadence'], ans: 'Perfect cadence',
+      wrongHint: 'Work out which scale degree A is in D major (5th = V) moving to D (1st = I).',
       rule: 'In D major, A is V and D is I → V → I Perfect cadence.',
     },
     {
@@ -551,6 +560,7 @@
       prompt: 'Unseen Check · In G major, identify this Bass-clef triad and inversion.',
       score: { clef: 'bass', keySig: 'G', notes: [{ keys: ['b/2', 'd/3', 'g/3'], dur: 'w' }] },
       opts: ['Ib', 'Ia', 'Ic', 'Vb'], ans: 'Ib',
+      wrongHint: 'Identify the root triad (G–B–D = I) and check which chord tone sits on the bottom (B = 3rd → b).',
       rule: 'G–B–D = I in G major; 3rd (B) in bass → Ib.',
     },
     // Sec 6 Terms
@@ -558,12 +568,14 @@
       id: 'un_t1', sec: 6, errTag: 'terms_instruments',
       prompt: 'Unseen Check · What does the Italian term "perdendosi" mean?',
       opts: ['Dying away', 'Getting faster', 'Loud and dramatic', 'Crisp and detached'], ans: 'Dying away',
+      wrongHint: 'Perdendosi comes from the Italian for “losing itself” — closely related to morendo.',
       rule: 'Perdendosi (like morendo and smorzando) means dying away.',
     },
     {
       id: 'un_t2', sec: 6, errTag: 'terms_instruments',
       prompt: 'Unseen Check · Which woodwind instrument uses a SINGLE reed?',
       opts: ['Clarinet', 'Oboe', 'Bassoon', 'Flute'], ans: 'Clarinet',
+      wrongHint: 'Oboe and Bassoon use double reeds; Flute has no reed.',
       rule: 'Clarinet uses a single reed.',
     },
     // Sec 7 Context
@@ -571,12 +583,14 @@
       id: 'un_m1', sec: 7, errTag: 'score_context',
       prompt: 'Unseen Check · A melody has 2 flats (B♭, E♭), opens on G–B♭–D, and features F♯ resolving to G. What is the key?',
       opts: ['G minor', 'B♭ major', 'D minor', 'C minor'], ans: 'G minor',
+      wrongHint: 'Look at the raised accidental (F♯) pulling up a semitone to G — that is the leading note of the minor key.',
       rule: '2 flats + raised 7th F♯ resolving to G confirms G minor.',
     },
     {
       id: 'un_m2', sec: 7, errTag: 'score_context',
       prompt: 'Unseen Check · Which orchestral string instrument uses Alto clef as its primary clef?',
       opts: ['Viola', 'Violin', 'Cello', 'Double bass'], ans: 'Viola',
+      wrongHint: 'Violin uses Treble, Cello uses Bass/Tenor, Double bass uses Bass — which middle string instrument uses Alto?',
       rule: 'Viola primarily reads Alto clef.',
     },
   ];

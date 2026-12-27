@@ -12,12 +12,13 @@
   const STAFF = window.TheoryStaff;
   const PIANO = window.TheoryPiano;
   const LAB = window.TheoryLab;
+  const QUICK_DIAG = window.TheoryQuickDiag || null;
   const DRILLS = window.TheoryDrills || { DRILL_GROUPS: [], UNSEEN_CHECKS: [], ERROR_LABELS: {} };
   if (!DATA) return;
 
-  const SESSION_KEY = 'dottino:theory5:session:v2';
-  const HISTORY_KEY = 'dottino:theory5:history:v2';
-  const MASTERY_KEY = 'dottino:theory5:mastery:v1';
+  const SESSION_KEY = 'dottino:theory5:session:v3';
+  const HISTORY_KEY = 'dottino:theory5:history:v3';
+  const MASTERY_KEY = 'dottino:theory5:mastery:v2';
   const ZH_KEY = 'dottino:theory5:zh';
 
   // Unified 5-Paper Mock Registry (375 exact marks — NEVER leaked into Section Drills!)
@@ -54,6 +55,13 @@
     g._bank = 'drill';
     GROUP_INDEX[g.id] = g;
   });
+  if (QUICK_DIAG && Array.isArray(QUICK_DIAG.GROUPS)) {
+    QUICK_DIAG.GROUPS.forEach((g) => {
+      g._paperId = 'quick';
+      g._bank = 'quick';
+      GROUP_INDEX[g.id] = g;
+    });
+  }
 
   // Unlock preview hook for local QA (?unlocktest=1 / ?unlocktest=0)
   try {
@@ -134,7 +142,7 @@
     return arr;
   }
 
-  // Separate Mastery Store (viewedDemo vs fixedByHand vs unseenPassed — NEVER mutates original mock score!)
+  // Separate Mastery Store (viewedDemo vs fixedByHand vs firstTryUnseen vs practiceUnseen vs seenUnseen)
   function readMastery() {
     try {
       const m = JSON.parse(localStorage.getItem(MASTERY_KEY) || 'null');
@@ -142,11 +150,13 @@
         return {
           fixedByHand: Array.isArray(m.fixedByHand) ? m.fixedByHand : [],
           viewedDemo: Array.isArray(m.viewedDemo) ? m.viewedDemo : [],
-          unseenPassed: Array.isArray(m.unseenPassed) ? m.unseenPassed : [],
+          firstTryUnseen: Array.isArray(m.firstTryUnseen) ? m.firstTryUnseen : [],
+          practiceUnseen: Array.isArray(m.practiceUnseen) ? m.practiceUnseen : [],
+          seenUnseen: Array.isArray(m.seenUnseen) ? m.seenUnseen : [],
         };
       }
     } catch (e) {}
-    return { fixedByHand: [], viewedDemo: [], unseenPassed: [] };
+    return { fixedByHand: [], viewedDemo: [], firstTryUnseen: [], practiceUnseen: [], seenUnseen: [] };
   }
 
   function recordMastery(kind, id) {
@@ -160,18 +170,22 @@
 
   // Global app state
   const state = {
-    view: 'landing', // 'landing' | 'exam' | 'result' | 'review'
+    view: 'landing', // 'landing' | 'exam' | 'result' | 'recovery' | 'review'
     zh: false,
-    heroLab: { letter: 'f', oct: 4, acc: '#', solved: false },
+    heroLab: { letter: 'f', oct: 4, acc: '#', solved: false, movedOnce: false, showStepHint: false },
     primerIdx: 0,
     primerBlindGuess: '',
+    primerShowRuleOverride: false,
     examinerPicks: {},
     confirmDiscard: false,
     exam: null,
     result: null,
+    recoveryIdx: 0,
     reviewFilter: 'missed',
     mirState: {},
     sessionFixedIds: {},
+    sessionFirstTryIds: {},
+    sessionPracticeIds: {},
   };
 
   try { state.zh = localStorage.getItem(ZH_KEY) === '1'; } catch (e) {}
@@ -393,12 +407,12 @@
         return;
       }
       const groups = mode === 'quick'
-        ? DATA.GROUPS.filter((g) => g.quick)
+        ? ((QUICK_DIAG && QUICK_DIAG.GROUPS) || DATA.GROUPS.filter((g) => g.quick))
         : paper.GROUPS;
       const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
       state.exam = {
         mode,
-        paperId: paper.id,
+        paperId: mode === 'quick' ? 'quick' : paper.id,
         title: mode === 'quick' ? '15-Min Quick Diagnostic' : `Full 75-Mark Mock · Paper #${paper.num}`,
         seed,
         groupIds: groups.map((g) => g.id),
@@ -527,6 +541,9 @@
     const res = scoreExam(state.exam);
     state.result = res;
     state.sessionFixedIds = {};
+    state.sessionFirstTryIds = {};
+    state.sessionPracticeIds = {};
+    state.recoveryIdx = 0;
     state.reviewFilter = res.rawEarned < res.rawTotal ? 'missed' : 'all';
     clearSession();
     saveHistory(res);
@@ -669,28 +686,32 @@
     const mastery = readMastery();
 
     $app.innerHTML = `
-      <!-- OXFORD SPRUCE HERO COVER + HANDS-ON SIGNATURE CHALLENGE -->
+      <!-- OXFORD SPRUCE HERO COVER + HANDS-ON SIGNATURE CHALLENGE (MOBILE-FIRST ORDER!) -->
       <section class="hero-cover">
-        <div>
-          <div class="hero-kicker">ABRSM Grade 5 Music Theory · Online Exam Syllabus</div>
-          <h1 class="hero-title">See it. Hear it. Fix it.</h1>
-          <div class="hero-italic">75 marks. 7 sections. Real notation &amp; hands-on score repair.</div>
-          <p class="hero-sub">
-            Try the 30-second Alto-clef rewrite on the right first — or jump straight into a 15-minute diagnostic that maps your exact Grade 5 mark traps across all 7 syllabus sections.
-          </p>
-          ${state.zh ? `<div class="zh-note" style="background:rgba(230,190,106,0.14);color:#FFFDF9;border-color:var(--gold-bright)">全真对齐英皇五级乐理线上机考（7 板块 75 分 · 50 及格 / 60 良好 / 65 优秀）。先在右侧亲手改一道中音谱号等音题，再用 15 分钟诊断锁定你的失分规律。</div>` : ''}
-          <div class="hero-ctas">
-            <button type="button" class="btn gold" id="cta-quick">Start 15-Min Diagnostic →</button>
-            <button type="button" class="btn outline-light" id="cta-full">Full 75-Mark Mock (2 hrs)</button>
+        <div class="hero-copy-col">
+          <div class="hero-lead-top">
+            <div class="hero-kicker">ABRSM Grade 5 Music Theory · Online Exam Syllabus</div>
+            <h1 class="hero-title">See it. Hear it. Fix it.</h1>
+            <div class="hero-italic">75 marks. 7 sections. Real notation &amp; hands-on score repair.</div>
           </div>
-          <div class="hero-meta tnum">
-            <span>Pass 50 · Merit 60 · Distinction 65</span>
-            <span>No sign-up needed</span>
-            <span>Paper #1 free</span>
+          <div class="hero-lead-bottom">
+            <p class="hero-sub">
+              Try the 30-second Alto-clef rewrite first — or jump straight into an independent 15-minute diagnostic that maps your Grade 5 mark traps without spoiling any of the 5 mock papers.
+            </p>
+            ${state.zh ? `<div class="zh-note" style="background:rgba(230,190,106,0.14);color:#FFFDF9;border-color:var(--gold-bright)">全真对齐英皇五级乐理线上机考（7 板块 75 分 · 50 及格 / 60 良好 / 65 优秀）。先亲手改一道中音谱号等音题，再用独立 15 分钟诊断锁定你的失分规律。</div>` : ''}
+            <div class="hero-ctas">
+              <button type="button" class="btn gold" id="cta-quick">Start 15-Min Diagnostic →</button>
+              <button type="button" class="btn outline-light" id="cta-full">Full 75-Mark Mock (2 hrs)</button>
+            </div>
+            <div class="hero-meta tnum">
+              <span>Pass 50 · Merit 60 · Distinction 65</span>
+              <span>No sign-up needed</span>
+              <span>Paper #1 free</span>
+            </div>
           </div>
         </div>
 
-        <!-- REDESIGNED P4 HANDS-ON SIGNATURE CHALLENGE (NO ANSWER SPOILED ON BUTTONS!) -->
+        <!-- REDESIGNED P4 HANDS-ON SIGNATURE CHALLENGE -->
         <div class="specimen-box" id="hero-challenge-mount"></div>
       </section>
 
@@ -716,10 +737,15 @@
             <div class="eyebrow tnum">Section 0${primer.secId} · ${DATA.SECTIONS[primer.secId - 1].max} Marks on Exam</div>
             <h3 style="font-family:var(--f-serif);font-size:23px;margin-top:4px">${esc(primer.title)}</h3>
             ${state.zh ? `<div style="font-size:14px;font-weight:700;color:var(--spruce);margin-top:4px">${esc(primer.zhTitle)}</div>` : ''}
-            <ul class="primer-points">
-              ${primer.points.map((pt) => `<li>${pt}</li>`).join('')}
-            </ul>
-            ${state.zh ? `<div class="zh-note">${esc(primer.zhNote)}</div>` : ''}
+            ${(primer.demoType === 'cadence_context' && !state.primerBlindGuess && !state.primerShowRuleOverride) ? `
+              <div class="rule-box" style="margin-top:12px">
+                <strong>Listen blind first!</strong> Play Phrase A and Phrase B in the panel beside/below and decide which phrase sounds finished — the harmony rule unlocks right after your ear votes.
+                <div style="margin-top:8px"><button type="button" class="btn outline sm" id="pd-skip-rule">Skip blind ear test &amp; show rule</button></div>
+              </div>` : `
+              <ul class="primer-points">
+                ${primer.points.map((pt) => `<li>${pt}</li>`).join('')}
+              </ul>
+              ${state.zh ? `<div class="zh-note">${esc(primer.zhNote)}</div>` : ''}`}
           </div>
           <div class="primer-demo">
             <div class="eyebrow">Interactive Audio &amp; Notation Demo</div>
@@ -765,7 +791,7 @@
                       return `<button type="button" class="ex-opt ${cls}" data-spid="${sp.id}" data-opt="${esc(opt)}">${esc(opt)}</button>`;
                     }).join('')}
                   </div>
-                  ${pick ? `<div style="font-size:13px;color:${isRight ? 'var(--good)' : 'var(--coral)'};font-weight:700">${isRight ? '✓ +1 mark · ' + esc(sp.explain) : esc(wrongHint)}</div>` : ''}
+                  ${pick ? `<div style="font-size:13px;color:${isRight ? 'var(--good)' : 'var(--coral)'};font-weight:700">${isRight ? '✓ ' + esc(sp.explain) : esc(wrongHint)}</div>` : ''}
                 </div>`;
             }).join('')}
           </div>
@@ -793,11 +819,11 @@
           </div>
           ${paid ? `<span class="pill-unlocked">✓ Mastery Pack Unlocked · All 5 Papers &amp; Drills Open</span>` : `<button type="button" class="btn gold sm" id="lib-unlock-top">Unlock Mastery Pack · £39</button>`}
         </div>
-        ${(mastery.fixedByHand.length || mastery.unseenPassed.length) ? `
+        ${(mastery.fixedByHand.length || mastery.firstTryUnseen.length) ? `
           <div class="mastery-pills" style="margin-bottom:14px">
-            <span class="good">Hands-on fixes completed: ${mastery.fixedByHand.length}</span>
-            <span class="good">Unseen transfer checks passed: ${mastery.unseenPassed.length}</span>
-            <span>Audio demos viewed: ${mastery.viewedDemo.length}</span>
+            <span class="good">All-time hands-on fixes: ${mastery.fixedByHand.length}</span>
+            <span class="good">First-try unseen checks: ${mastery.firstTryUnseen.length}</span>
+            <span>Demos viewed: ${mastery.viewedDemo.length}</span>
           </div>` : ''}
         <div class="paper-grid">
           ${ALL_PAPERS.map((p) => {
@@ -915,12 +941,16 @@
           recordMastery('fixedByHand', 'hero_tritone');
           TRACK.send('hero-solved', 'theory hero hands-on solved');
         },
-        onUnseenPass: (uid) => {
-          recordMastery('unseenPassed', uid);
-          TRACK.send('unseen-pass/' + uid, 'theory unseen pass ' + uid);
+        onUnseenSeen: (uid) => recordMastery('seenUnseen', uid),
+        onUnseenFirstTry: (uid) => {
+          recordMastery('firstTryUnseen', uid);
+          TRACK.send('unseen-first/' + uid, 'theory unseen first ' + uid);
         },
+        onUnseenPractice: (uid) => recordMastery('practiceUnseen', uid),
       });
     }
+    const skipRule = document.getElementById('pd-skip-rule');
+    if (skipRule) skipRule.onclick = () => { state.primerShowRuleOverride = true; renderLanding(); };
 
     // Render Save the Pass VexFlow snippets
     DATA.SAVE_THE_PASS.forEach((sp) => {
@@ -1051,8 +1081,8 @@
       }
       document.getElementById('pd-cad-a').onclick = () => PIANO.playProgression([[48, 55, 60, 64], [53, 57, 60, 65], [48, 55, 60, 64]], 0.92);
       document.getElementById('pd-cad-b').onclick = () => PIANO.playProgression([[58, 62, 65, 70], [53, 57, 60, 65], [48, 55, 60, 64]], 0.92);
-      document.getElementById('pd-ga').onclick = () => { state.primerBlindGuess = 'A'; mountPrimerDemo(primer); };
-      document.getElementById('pd-gb').onclick = () => { state.primerBlindGuess = 'B'; mountPrimerDemo(primer); };
+      document.getElementById('pd-ga').onclick = () => { state.primerBlindGuess = 'A'; renderLanding(); };
+      document.getElementById('pd-gb').onclick = () => { state.primerBlindGuess = 'B'; renderLanding(); };
     } else if (primer.demoType === 'morendo') {
       STAFF.renderScore(staffEl, {
         clef: 'treble', scale: 1.12, barWidth: 245, height: 112,
@@ -1390,12 +1420,14 @@
         </div>
 
         <div class="mastery-pills tnum">
-          <span>${isDrill ? `Drill sitting: ${res.rawEarned}/${res.rawTotal}` : `Original sitting: ${res.score75}/75`}</span>
-          <span class="good">Fixed by hand: ${mastery.fixedByHand.length}</span>
-          <span class="good">Unseen checks passed: ${mastery.unseenPassed.length}</span>
+          <span>${isDrill ? `This drill: ${res.rawEarned}/${res.rawTotal}` : `This sitting: ${res.score75}/75`}</span>
+          <span class="good">Fixed on this sitting: ${Object.keys(state.sessionFixedIds).length}</span>
+          <span class="good">First-try unseen checks (this sitting): ${Object.keys(state.sessionFirstTryIds).length}</span>
+          ${(mastery.fixedByHand.length > Object.keys(state.sessionFixedIds).length || mastery.firstTryUnseen.length > Object.keys(state.sessionFirstTryIds).length)
+            ? `<span style="opacity:0.78">All-time cumulative: ${mastery.fixedByHand.length} fixes · ${mastery.firstTryUnseen.length} first-try checks</span>` : ''}
         </div>
 
-        ${isQuick ? `<div style="font-size:13.5px;color:var(--muted)">Estimate formula: each section’s raw accuracy × official section weight, summed and rounded once (${res.weightedExact} → ${res.score75}/75). Estimate only — does not certify a Pass.</div>` : ''}
+        ${isQuick ? `<div style="font-size:13.5px;color:var(--muted)">Estimate formula: each section’s raw accuracy × official weight, summed and rounded once (${res.weightedExact} → ${res.score75}/75). Note: Section 07 (Music in Context) samples 2 items (~5 weighted marks each) — sit a full 75-mark paper for full precision.</div>` : ''}
 
         ${!isDrill ? `
           <div class="ruler" aria-label="Score threshold ruler">
@@ -1457,8 +1489,9 @@
                 </tbody>
               </table>
             </div>
-            <div style="margin-top:16px">
-              <button type="button" class="btn spruce" id="btn-fix-now">Work on My Next ${Math.min(4, missedCount)} Marks (Interactive Review) →</button>
+            <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+              <button type="button" class="btn spruce" id="btn-fix-now">Work on My Next ${Math.min(4, missedCount)} Marks (Guided Queue) →</button>
+              <button type="button" class="btn outline" id="btn-all-missed">View All ${missedCount} Missed</button>
             </div>
           </div>
         </section>` : ''}
@@ -1495,9 +1528,15 @@
       </section>
     `;
 
-    document.getElementById('btn-go-review').onclick = () => { state.view = 'review'; render(); window.scrollTo({ top: 0 }); };
+    document.getElementById('btn-go-review').onclick = () => {
+      if (missedCount > 0) { state.recoveryIdx = 0; state.view = 'recovery'; }
+      else { state.reviewFilter = 'all'; state.view = 'review'; }
+      render(); window.scrollTo({ top: 0 });
+    };
     const fixBtn = document.getElementById('btn-fix-now');
-    if (fixBtn) fixBtn.onclick = () => { state.reviewFilter = 'missed'; state.view = 'review'; render(); window.scrollTo({ top: 0 }); };
+    if (fixBtn) fixBtn.onclick = () => { state.recoveryIdx = 0; state.view = 'recovery'; render(); window.scrollTo({ top: 0 }); };
+    const allMissBtn = document.getElementById('btn-all-missed');
+    if (allMissBtn) allMissBtn.onclick = () => { state.reviewFilter = 'missed'; state.view = 'review'; render(); window.scrollTo({ top: 0 }); };
     document.getElementById('btn-png').onclick = () => downloadReportPng(res);
     document.getElementById('btn-wa').onclick = () => shareWhatsApp(res);
     document.getElementById('btn-copy').onclick = () => copySummary(res);
@@ -1518,10 +1557,12 @@
     const scoreLine = res.mode === 'drill'
       ? `${res.title}: ${res.accuracyPct}% (${res.rawEarned}/${res.rawTotal} marks)`
       : `${res.title}: ${res.score75}/75 (${res.band.label})`;
+    const sitFix = Object.keys(state.sessionFixedIds).length;
+    const sitFirst = Object.keys(state.sessionFirstTryIds).length;
     const lines = [
       'Dottino · ABRSM Grade 5 Music Theory',
       scoreLine,
-      `Hands-on fixes: ${mastery.fixedByHand.length} · Unseen checks passed: ${mastery.unseenPassed.length}`,
+      `This sitting: ${sitFix} fixed by hand · ${sitFirst} first-try unseen checks`,
       '',
       ...res.sectionBreakdown.map((sb) => `${sb.sec.id}. ${sb.sec.name}: ${sb.earned}/${sb.possible}`),
       '',
@@ -1565,9 +1606,11 @@
     ctx.font = '600 50px "Newsreader", Georgia, serif';
     ctx.fillText(res.title.slice(0, 34), 68, 154);
 
+    const sitFix = Object.keys(state.sessionFixedIds).length;
+    const sitFirst = Object.keys(state.sessionFirstTryIds).length;
     ctx.fillStyle = 'rgba(255,253,249,0.78)';
     ctx.font = '400 22px "Atkinson Hyperlegible", sans-serif';
-    ctx.fillText(`${res.dateStr} · Time ${fmtTime(res.elapsedSec)} · Hand fixes: ${mastery.fixedByHand.length} · Unseen checks: ${mastery.unseenPassed.length}`, 68, 206);
+    ctx.fillText(`${res.dateStr} · Time ${fmtTime(res.elapsedSec)} · This sitting: ${sitFix} fixed · ${sitFirst} first-try unseen`, 68, 206);
     if (res.mode === 'quick') {
       ctx.fillText('Weighted 0–75 estimate across all 7 syllabus sections (not a certified Pass)', 68, 244);
     }
@@ -1659,6 +1702,108 @@
     ctx.closePath();
   }
 
+  // ===================== FOCUSED 4-MARK RECOVERY QUEUE (REPORT P7) =====================
+  function getRecoveryQueue(res) {
+    const missed = res.allItems.filter((e) => !e.ok);
+    // Prioritize items with interactive hands-on labs first, then remaining missed items (max 4)
+    const withLab = missed.filter((e) => !!(e.item && e.item.mir));
+    const withoutLab = missed.filter((e) => !(e.item && e.item.mir));
+    return [...withLab, ...withoutLab].slice(0, 4);
+  }
+
+  function renderRecoveryQueue() {
+    const res = state.result;
+    if (!res) { state.view = 'landing'; renderLanding(); return; }
+    const queue = getRecoveryQueue(res);
+    if (!queue.length) { state.view = 'review'; renderReview(); return; }
+
+    const idx = Math.max(0, Math.min(state.recoveryIdx, queue.length - 1));
+    const entry = queue[idx];
+    const missedTotal = res.allItems.filter((e) => !e.ok).length;
+    const doneCount = queue.filter((e) => !!state.sessionFixedIds[e.item.id]).length;
+    const paid = hasTheoryPaid();
+    const mastery = readMastery();
+
+    $app.innerHTML = `
+      <div class="rec-head">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:11.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold-bright)">Today’s Recovery · ~${Math.max(2, queue.length * 2)} min</div>
+            <h1 style="font-family:var(--f-serif);font-size:28px;margin-top:2px">Your next ${queue.length} ${queue.length === 1 ? 'mark' : 'marks'}</h1>
+          </div>
+          <div class="tnum" style="font-family:var(--f-serif);font-size:26px;font-weight:700">${idx + 1} / ${queue.length}</div>
+        </div>
+        <div class="rec-segs" style="grid-template-columns:repeat(${queue.length}, 1fr)">
+          ${queue.map((q, i) => `<div class="rec-seg ${state.sessionFixedIds[q.item.id] ? 'done' : (i === idx ? 'cur' : '')}"></div>`).join('')}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:rgba(255,253,249,0.82)">
+          <span>${doneCount} of ${queue.length} repaired by hand · Original sitting stays ${res.mode === 'drill' ? `${res.rawEarned}/${res.rawTotal}` : `${res.score75}/75`}</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn outline-light sm" id="rec-all">View all ${missedTotal} missed</button>
+            <button type="button" class="btn outline-light sm" id="rec-back">← Score Report</button>
+          </div>
+        </div>
+      </div>
+
+      ${(!paid && Object.keys(state.sessionFixedIds).length > 0) ? `
+        <div class="contextual-upgrade">
+          <div class="eyebrow" style="color:var(--gold-bright)">You just repaired ${Object.keys(state.sessionFixedIds).length} ${Object.keys(state.sessionFixedIds).length === 1 ? 'mistake' : 'mistakes'} by hand</div>
+          <h3 style="font-family:var(--f-serif);font-size:24px">You lost ${missedTotal} marks across ${res.errorPlan.length} recurring patterns.</h3>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button type="button" class="btn gold sm" id="rec-buy">Unlock Full Practice Plan · £39 (6 months)</button>
+            <span style="font-size:12.5px;opacity:0.78">5 unspoiled mocks + 7 independent drills</span>
+          </div>
+        </div>` : ''}
+
+      ${renderReviewCard(entry)}
+
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <button type="button" class="btn outline" id="rec-prev" ${idx === 0 ? 'disabled' : ''}>← Previous Task</button>
+        ${idx < queue.length - 1
+          ? `<button type="button" class="btn spruce" id="rec-next">Next Task (${idx + 2}/${queue.length}) →</button>`
+          : `<button type="button" class="btn gold" id="rec-finish">Finish Queue &amp; View Summary →</button>`}
+      </div>
+    `;
+
+    const it = entry.item;
+    if (it.score) STAFF.renderScore(document.getElementById('rev-score-' + it.id), it.score);
+    if (it.mir && LAB) {
+      LAB.mountLab(document.getElementById('mir-' + it.id), it, {
+        zh: state.zh,
+        mirState: state.mirState,
+        seenUnseenIds: mastery.seenUnseen,
+        onHandFix: (id) => {
+          recordMastery('fixedByHand', id);
+          const first = Object.keys(state.sessionFixedIds).length === 0;
+          state.sessionFixedIds[id] = true;
+          TRACK.send('mir/handfix/' + id, 'theory hand fix ' + id);
+          if (first && !paid) setTimeout(() => renderRecoveryQueue(), 60);
+        },
+        onViewed: (id) => recordMastery('viewedDemo', id),
+        onUnseenSeen: (uid) => recordMastery('seenUnseen', uid),
+        onUnseenFirstTry: (uid) => {
+          recordMastery('firstTryUnseen', uid);
+          state.sessionFirstTryIds[uid] = true;
+          TRACK.send('unseen-first/' + uid, 'theory unseen first ' + uid);
+        },
+        onUnseenPractice: (uid) => {
+          recordMastery('practiceUnseen', uid);
+          state.sessionPracticeIds[uid] = true;
+        },
+      });
+    }
+
+    document.getElementById('rec-back').onclick = () => { PIANO && PIANO.stop(); state.view = 'result'; render(); window.scrollTo({ top: 0 }); };
+    document.getElementById('rec-all').onclick = () => { PIANO && PIANO.stop(); state.reviewFilter = 'missed'; state.view = 'review'; render(); window.scrollTo({ top: 0 }); };
+    const recBuy = document.getElementById('rec-buy');
+    if (recBuy) recBuy.onclick = openMasteryCheckout;
+    document.getElementById('rec-prev').onclick = () => { if (state.recoveryIdx > 0) { PIANO && PIANO.stop(); state.recoveryIdx -= 1; renderRecoveryQueue(); window.scrollTo({ top: 0 }); } };
+    const recNext = document.getElementById('rec-next');
+    if (recNext) recNext.onclick = () => { PIANO && PIANO.stop(); state.recoveryIdx += 1; renderRecoveryQueue(); window.scrollTo({ top: 0 }); };
+    const recFin = document.getElementById('rec-finish');
+    if (recFin) recFin.onclick = () => { PIANO && PIANO.stop(); state.view = 'result'; render(); window.scrollTo({ top: 0 }); };
+  }
+
   // ===================== POST-EXAM REVIEW & HANDS-ON FIXES =====================
   function renderReview() {
     const res = state.result;
@@ -1726,6 +1871,7 @@
       });
     });
 
+    const mastery = readMastery();
     list.forEach((entry) => {
       const it = entry.item;
       if (it.score) STAFF.renderScore(document.getElementById('rev-score-' + it.id), it.score);
@@ -1733,6 +1879,7 @@
         LAB.mountLab(document.getElementById('mir-' + it.id), it, {
           zh: state.zh,
           mirState: state.mirState,
+          seenUnseenIds: mastery.seenUnseen,
           onHandFix: (id) => {
             recordMastery('fixedByHand', id);
             const firstInSession = Object.keys(state.sessionFixedIds).length === 0;
@@ -1741,9 +1888,15 @@
             if (firstInSession && !paid) setTimeout(() => renderReview(), 50);
           },
           onViewed: (id) => recordMastery('viewedDemo', id),
-          onUnseenPass: (uid) => {
-            recordMastery('unseenPassed', uid);
-            TRACK.send('unseen-pass/' + uid, 'theory unseen pass ' + uid);
+          onUnseenSeen: (uid) => recordMastery('seenUnseen', uid),
+          onUnseenFirstTry: (uid) => {
+            recordMastery('firstTryUnseen', uid);
+            state.sessionFirstTryIds[uid] = true;
+            TRACK.send('unseen-first/' + uid, 'theory unseen first ' + uid);
+          },
+          onUnseenPractice: (uid) => {
+            recordMastery('practiceUnseen', uid);
+            state.sessionPracticeIds[uid] = true;
           },
         });
       }
@@ -1812,6 +1965,7 @@
     if (state.view === 'landing') renderLanding();
     else if (state.view === 'exam') renderExam();
     else if (state.view === 'result') renderResult();
+    else if (state.view === 'recovery') renderRecoveryQueue();
     else if (state.view === 'review') renderReview();
   }
 

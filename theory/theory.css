@@ -1127,6 +1127,49 @@ p { margin: 0; }
 }
 .q-card { scroll-margin-top: 84px; }
 
+/* Mobile 390x844 first-screen & compact exam ergonomics (Review #02 P6) */
+@media (max-width: 840px) {
+  .topbar-in { padding: 8px 14px; gap: 8px; }
+  .brand b { font-size: 20px; }
+  .nav-links { gap: 8px; }
+  .nav-links a { font-size: 13px; }
+  .shell { padding: 14px 14px 48px; }
+  .hero-cover { padding: 20px 16px; gap: 18px; }
+  .hero-copy-col { display: contents; }
+  .hero-lead-top { order: 1; }
+  .specimen-box { order: 2; padding: 14px; }
+  .hero-lead-bottom { order: 3; }
+  .exam-bar { padding: 8px 10px; gap: 6px; margin-bottom: 10px; }
+  .exam-sec-pill { font-size: 12px; padding: 3px 8px; }
+  .exam-timer { font-size: 14px; padding: 4px 9px; }
+  .q-card { padding: 14px 13px; gap: 12px; }
+  .q-stem { font-size: 18.5px; }
+  .sub-item { padding: 12px; gap: 10px; }
+  .opt-btn { min-height: 42px; padding: 9px 12px; font-size: 14.5px; }
+}
+
+/* Focused 4-Mark Recovery Queue Header */
+.rec-head {
+  background: var(--spruce);
+  color: #FFFDF9;
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.rec-segs {
+  display: grid;
+  gap: 6px;
+}
+.rec-seg {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.22);
+}
+.rec-seg.done { background: var(--gold-bright); }
+.rec-seg.cur { background: #8BE5B8; }
+
 .foot {
   margin-top: 48px;
   padding-top: 22px;
