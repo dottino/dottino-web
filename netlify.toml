@@ -27,6 +27,12 @@
   to = "/ear-check/"
   status = 302
 
+# short link for ABRSM Grade 5 Music Theory quick diagnostic (Shorts end cards & TikTok)
+[[redirects]]
+  from = "/g5"
+  to = "/theory/?mode=quick&ref=short"
+  status = 302
+
 # canonical URL consistency: /aural.html -> /aural
 [[redirects]]
   from = "/aural.html"
