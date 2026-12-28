@@ -445,6 +445,9 @@
     const ctasHtml = isCasual && !owned
       ? `${weekCta}${packCta}<p class="pack-msg" id="packMsg" role="status" hidden></p>`
       : `${packCta}<p class="pack-msg" id="packMsg" role="status" hidden></p>${weekCta}`;
+    const theoryCrossHtml = (plays >= 5 || lv >= 5)
+      ? `<a class="go linkish" id="goTheoryCross" href="/theory/?mode=quick&ref=ear-cross" style="border-left:4px solid #103F35"><b>Also taking ABRSM Grade 5 Music Theory?</b><span>Run the free 15-minute online diagnostic &amp; 75-mark Paper #1 — no login.</span></a>`
+      : '';
     const resultText = `Dottino Ear Check: ${total}/6 · ${lv ? 'around Grade ' + lv : 'building up to Grade 3'}`;
     try { localStorage.setItem('dottino:earcheck', JSON.stringify({ total, lv, plays: S.plays, missed, at: Date.now() })); } catch (e) { /* ignore */ }
     track('finish'); track('result/' + (lv ? 'g' + lv : 'pre3')); if (plays >= 3 && plays <= 5) track('gap/plays' + plays + '-ear' + lv);
@@ -461,6 +464,7 @@
         ${SOCIAL ? `<p class="caption"><b>Came from a Basso video?</b> Comment your grade and score: <span class="hl">“${plays ? (GRADES.find(g => g.v === S.plays).t + ' · ') : ''}${total}/6”</span></p>` : ''}
         <div class="next">
           ${ctasHtml}
+          ${theoryCrossHtml}
           <button class="go linkish" id="again"><b>Try a new set of questions</b><span>Every check is different.</span></button>
         </div>
         <div class="report-box">
