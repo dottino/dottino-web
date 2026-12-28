@@ -172,6 +172,7 @@
   const state = {
     view: 'landing', // 'landing' | 'exam' | 'result' | 'recovery' | 'review'
     zh: false,
+    priceLabel: '£39',
     heroLab: { letter: 'f', oct: 4, acc: '#', solved: false, movedOnce: false, showStepHint: false },
     primerIdx: 0,
     primerBlindGuess: '',
@@ -188,7 +189,42 @@
     sessionPracticeIds: {},
   };
 
-  try { state.zh = localStorage.getItem(ZH_KEY) === '1'; } catch (e) {}
+  try {
+    const savedZh = localStorage.getItem(ZH_KEY);
+    const sp0 = new URLSearchParams(location.search);
+    const urlLang = (sp0.get('lang') || '').toLowerCase();
+    const urlRef = (sp0.get('ref') || '').toLowerCase();
+    if (urlLang === 'zh') {
+      state.zh = true;
+    } else if (urlLang === 'en') {
+      state.zh = false;
+    } else if (savedZh === '1' || savedZh === '0') {
+      state.zh = savedZh === '1';
+    } else {
+      const navLang = String((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
+      state.zh = navLang.startsWith('zh') || urlRef.includes('xhs');
+    }
+  } catch (e) {}
+
+  function priceHtml() {
+    return `<span data-price-label>${esc(state.priceLabel)}</span>`;
+  }
+
+  function refreshPriceLabels() {
+    document.querySelectorAll('[data-price-label]').forEach((el) => {
+      el.textContent = state.priceLabel;
+    });
+  }
+
+  // Non-blocking Paddle local currency preview (shows HK$ / S$ / RM / $ / £ by visitor IP)
+  if (window.DottinoPay && typeof window.DottinoPay.previewPrice === 'function') {
+    window.DottinoPay.previewPrice('theory5', '£39').then((lbl) => {
+      if (lbl && lbl !== state.priceLabel) {
+        state.priceLabel = lbl;
+        refreshPriceLabels();
+      }
+    }).catch(() => {});
+  }
 
   let timerHandle = null;
   const $app = document.getElementById('app');
@@ -586,7 +622,7 @@
     $modalRoot.innerHTML = `
       <div class="modal-backdrop" id="modal-bg">
         <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="m-title">
-          <div class="eyebrow">Grade 5 Complete Exam Mastery Pack · £39</div>
+          <div class="eyebrow">Grade 5 Complete Exam Mastery Pack · ${priceHtml()}</div>
           <h3 id="m-title" style="font-family:var(--f-serif);font-size:24px">Could not open Paddle overlay</h3>
           <p style="color:var(--muted);font-size:14.5px">
             If your browser or network blocked Paddle checkout, try disabling ad-blockers or email tim@dottino.app for direct help.
@@ -817,7 +853,7 @@
             <h2 class="sec-title">5 Full Mock Papers &amp; Independent Section Drills</h2>
             <p class="sec-sub">Timed mock papers stay clean and unspoiled — training drills draw from a separate 42-question bank, and unseen transfer checks verify genuine mastery.</p>
           </div>
-          ${paid ? `<span class="pill-unlocked">✓ Mastery Pack Unlocked · All 5 Papers &amp; Drills Open</span>` : `<button type="button" class="btn gold sm" id="lib-unlock-top">Unlock Mastery Pack · £39</button>`}
+          ${paid ? `<span class="pill-unlocked">✓ Mastery Pack Unlocked · All 5 Papers &amp; Drills Open</span>` : `<button type="button" class="btn gold sm" id="lib-unlock-top">Unlock Mastery Pack · ${priceHtml()}</button>`}
         </div>
         ${(mastery.fixedByHand.length || mastery.firstTryUnseen.length) ? `
           <div class="mastery-pills" style="margin-bottom:14px">
@@ -843,7 +879,7 @@
                 <p style="font-size:13.5px;color:var(--muted)">${esc(p.subtitle)}</p>
                 <div style="margin-top:auto;padding-top:6px;display:flex;gap:8px;flex-wrap:wrap">
                   ${locked
-                    ? `<button type="button" class="btn outline sm" data-open-paper="${p.id}">Unlock Paper #${p.num} · £39</button>`
+                    ? `<button type="button" class="btn outline sm" data-open-paper="${p.id}">Unlock Paper #${p.num} · ${priceHtml()}</button>`
                     : `<button type="button" class="btn spruce sm" data-open-paper="${p.id}">${st ? 'Retake' : 'Start'} Paper #${p.num} →</button>`}
                   ${!p.paid ? `<button type="button" class="btn outline sm" id="lib-p1-quick">15-Min Diagnostic</button>` : ''}
                 </div>
@@ -855,7 +891,7 @@
           <div class="eyebrow">Independent Training Drill Bank · Never Leaks Mock Papers</div>
           <h3 style="font-family:var(--f-serif);font-size:22px;margin-top:4px">Drill any single section (separate 42-item bank)</h3>
           <p style="font-size:14px;color:var(--muted);margin-top:4px">
-            ${paid ? 'All 7 independent section training banks are unlocked (graded by accuracy %, never conflated with 75-mark mocks).' : 'Section 01 (Rhythm) is free to try. Unlock the £39 Mastery Pack for all 7 independent section drill banks + unseen transfer checks.'}
+            ${paid ? 'All 7 independent section training banks are unlocked (graded by accuracy %, never conflated with 75-mark mocks).' : `Section 01 (Rhythm) is free to try. Unlock the ${priceHtml()} Mastery Pack for all 7 independent section drill banks + unseen transfer checks.`}
           </p>
           <div class="drill-grid">
             ${DATA.SECTIONS.map((s) => {
@@ -866,7 +902,7 @@
                     <b>0${s.id}. ${esc(s.name)}</b>
                     <span style="font-size:11.5px;font-weight:700;white-space:nowrap;flex:none;color:${locked ? '#8A5A12' : 'var(--good)'}">${locked ? '🔒 Pack' : 'Start →'}</span>
                   </div>
-                  <span>${state.zh ? esc(s.zh) : (s.id === 1 || paid ? '6 fresh items · Separate bank' : 'Included in £39 Mastery Pack')}</span>
+                  <span>${state.zh ? esc(s.zh) : (s.id === 1 || paid ? '6 fresh items · Separate bank' : `Included in ${priceHtml()} Mastery Pack`)}</span>
                 </button>`;
             }).join('')}
           </div>
@@ -906,7 +942,7 @@
             <span class="offer-tag">Complete Exam Preparation</span>
             <h3 style="font-family:var(--f-serif);font-size:26px">Grade 5 Complete Exam Mastery Pack</h3>
             <div class="price-line">
-              <span class="price-big tnum">£39</span>
+              <span class="price-big tnum" data-price-label>${esc(state.priceLabel)}</span>
               <span class="price-note">one-time · 6 months access · no subscription</span>
             </div>
             <ul class="check-list">
@@ -918,7 +954,7 @@
             </ul>
             <div style="margin-top:auto;padding-top:8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
               <button type="button" class="btn gold" id="btn-buy-mastery">
-                ${paid ? '✓ Mastery Pack Unlocked' : 'Unlock Grade 5 Mastery Pack · £39'}
+                ${paid ? '✓ Mastery Pack Unlocked' : `Unlock Grade 5 Mastery Pack · ${priceHtml()}`}
               </button>
               <button type="button" class="btn outline-light sm" id="btn-restore">Restore purchase</button>
             </div>
@@ -1390,10 +1426,10 @@
         ? 'You answered every single diagnostic question right with zero missed marks. Sit the full 2-hour 75-mark Paper #1 to verify endurance and full-syllabus depth.'
         : 'Zero missed marks on this sitting. Keep sharp across the remaining unspoiled 75-mark mock papers.')
       : (isQuick
-        ? `You missed ${missedCount} mark${missedCount > 1 ? 's' : ''} across ${res.errorPlan.length} recurring pattern${res.errorPlan.length > 1 ? 's' : ''}. Fix them by hand in Review first, then sit the full 75-mark Paper #1 or unlock the £39 Mastery Pack.`
+        ? `You missed ${missedCount} mark${missedCount > 1 ? 's' : ''} across ${res.errorPlan.length} recurring pattern${res.errorPlan.length > 1 ? 's' : ''}. Fix them by hand in Review first, then sit the full 75-mark Paper #1 or unlock the ${state.priceLabel} Mastery Pack.`
         : (paid
           ? 'Your Mastery Pack is unlocked — fix missed patterns in Review, then sit the next unspoiled 75-mark paper.'
-          : `You lost ${missedCount} mark${missedCount > 1 ? 's' : ''} across ${res.errorPlan.length} mistake pattern${res.errorPlan.length > 1 ? 's' : ''}. Unlock the £39 Mastery Pack for all 5 unspoiled papers and independent section drills.`));
+          : `You lost ${missedCount} mark${missedCount > 1 ? 's' : ''} across ${res.errorPlan.length} mistake pattern${res.errorPlan.length > 1 ? 's' : ''}. Unlock the ${state.priceLabel} Mastery Pack for all 5 unspoiled papers and independent section drills.`));
 
     $app.innerHTML = `
       <section class="res-hero">
@@ -1507,6 +1543,7 @@
               <button type="button" class="btn spruce sm" id="btn-png">Download Report Card (PNG)</button>
               <button type="button" class="btn outline sm" id="btn-wa">Share via WhatsApp</button>
               <button type="button" class="btn outline sm" id="btn-copy">Copy Summary</button>
+              ${paid ? '' : `<button type="button" class="btn gold sm" id="btn-ask-parent">${state.zh ? '发给家长解锁完整版' : 'Send to Parent to Unlock'}</button>`}
             </div>
             <div id="share-feedback" style="font-size:13px;color:var(--good);min-height:1.2em;margin-top:8px"></div>
           </div>
@@ -1521,7 +1558,7 @@
                 : (paid && nextPaper && !isDrill
                   ? `<button type="button" class="btn spruce sm" id="btn-res-nextp">Start Paper #${nextPaper.num} →</button>`
                   : `<button type="button" class="btn outline sm" id="btn-res-retake">${isDrill ? 'Retry Drill' : 'Retake Paper #' + curPaper.num}</button>`)}
-              ${paid ? `<button type="button" class="btn outline sm" id="btn-res-lib">5-Paper Library</button>` : `<button type="button" class="btn gold sm" id="btn-res-buy">Unlock Mastery Pack · £39</button>`}
+              ${paid ? `<button type="button" class="btn outline sm" id="btn-res-lib">5-Paper Library</button>` : `<button type="button" class="btn gold sm" id="btn-res-buy">Unlock Mastery Pack · ${priceHtml()}</button>`}
             </div>
           </div>
         </div>
@@ -1540,6 +1577,8 @@
     document.getElementById('btn-png').onclick = () => downloadReportPng(res);
     document.getElementById('btn-wa').onclick = () => shareWhatsApp(res);
     document.getElementById('btn-copy').onclick = () => copySummary(res);
+    const askParentBtn = document.getElementById('btn-ask-parent');
+    if (askParentBtn) askParentBtn.onclick = () => shareAskParent(res);
     const buyBtn = document.getElementById('btn-res-buy');
     if (buyBtn) buyBtn.onclick = openMasteryCheckout;
     const fullBtn = document.getElementById('btn-res-full');
@@ -1574,6 +1613,47 @@
   function shareWhatsApp(res) {
     TRACK.send('report/whatsapp', 'theory share whatsapp');
     window.open('https://wa.me/?text=' + encodeURIComponent(buildShareText(res)), '_blank', 'noopener');
+  }
+
+  function buildAskParentText(res) {
+    const scorePart = res.mode === 'drill'
+      ? `${res.accuracyPct}% on ${res.title}`
+      : `${res.score75}/75 (${res.band.label})`;
+    const gapNote = res.mode === 'drill'
+      ? ''
+      : (res.score75 < 50
+        ? ` — ${50 - res.score75} marks away from Pass (50)`
+        : (res.score75 < 65 ? ` — ${65 - res.score75} marks away from Distinction (65)` : ' (Distinction band)'));
+    const p = state.priceLabel || '£39';
+    if (state.zh) {
+      return [
+        `我刚在 Dottino 上做了一套英皇 5 级乐理在线模拟测验，成绩是 ${scorePart}${gapNote}。`,
+        `它不像纯纸质题只给答案，错题可以在五线谱上亲手改对并听真实钢琴音效。`,
+        `完整版包含 5 套全新 75 分模拟卷 + 7 板块专项改错训练，一次性买断 ${p}（6 个月有效、无自动续费、14 天退款保障），可以帮我解锁吗？`,
+        'https://dottino.app/theory/?ref=parent-ask',
+      ].join('\n');
+    }
+    return [
+      `Hi! I just tried the free ABRSM Grade 5 Music Theory mock on Dottino and got ${scorePart}${gapNote}.`,
+      `When I miss a question, it lets me fix the actual notation on the staff with real piano playback instead of just reading an answer key.`,
+      `The full Grade 5 Mastery Pack (5 unspoiled 75-mark mocks + all 7 section drill banks) is ${p} one-time (6 months access, no subscription, 14-day refund):`,
+      'https://dottino.app/theory/?ref=parent-ask',
+    ].join('\n');
+  }
+
+  function shareAskParent(res) {
+    TRACK.send('report/ask-parent', 'theory ask parent unlock');
+    const txt = buildAskParentText(res);
+    const fb = document.getElementById('share-feedback');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => {
+        if (fb) fb.innerHTML = `${state.zh ? '已复制发给家长的消息 ✓' : 'Parent message copied ✓'} · <a href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener" style="color:var(--spruce);font-weight:700;text-decoration:underline">${state.zh ? '用 WhatsApp 发送 →' : 'Open in WhatsApp →'}</a>`;
+      }).catch(() => {
+        window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+      });
+    } else {
+      window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank', 'noopener');
+    }
   }
 
   function copySummary(res) {
@@ -1750,7 +1830,7 @@
           <div class="eyebrow" style="color:var(--gold-bright)">You just repaired ${Object.keys(state.sessionFixedIds).length} ${Object.keys(state.sessionFixedIds).length === 1 ? 'mistake' : 'mistakes'} by hand</div>
           <h3 style="font-family:var(--f-serif);font-size:24px">You lost ${missedTotal} marks across ${res.errorPlan.length} recurring patterns.</h3>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-            <button type="button" class="btn gold sm" id="rec-buy">Unlock Full Practice Plan · £39 (6 months)</button>
+            <button type="button" class="btn gold sm" id="rec-buy">Unlock Full Practice Plan · ${priceHtml()} (6 months)</button>
             <span style="font-size:12.5px;opacity:0.78">5 unspoiled mocks + 7 independent drills</span>
           </div>
         </div>` : ''}
@@ -1825,7 +1905,7 @@
           Unlock your complete 5-paper mock library, all 7 independent section training banks, and unseen transfer checks to eliminate every remaining weak spot before exam day.
         </p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-          <button type="button" class="btn gold sm" id="rev-buy-ctx">Unlock My Practice Plan · £39 (6 months)</button>
+          <button type="button" class="btn gold sm" id="rev-buy-ctx">Unlock My Practice Plan · ${priceHtml()} (6 months)</button>
           <span style="font-size:12.5px;opacity:0.78">One-time payment · 14-day refund</span>
         </div>
       </div>` : '';

@@ -122,5 +122,31 @@
     if (r.ok && r.license) { mergeLicense(r.license); return true; }
     return false;
   }
-  window.DottinoPay = { CFG, active, hasAccess, readLicense, buy, restore, testMode: () => testMode };
+  const priceCache = {};
+  async function previewPrice(grade, fallback) {
+    const isNamed = typeof grade === 'string' && isNaN(+grade);
+    const priceKey = isNamed ? grade : ('g' + (+grade || 4));
+    const priceId = CFG.prices[priceKey];
+    if (!priceId) return fallback || '£39';
+    if (priceCache[priceKey]) return priceCache[priceKey];
+    try {
+      const ss = sessionStorage.getItem('dottino:price:' + priceKey);
+      if (ss) { priceCache[priceKey] = ss; return ss; }
+    } catch (e) { /* ignore */ }
+    try {
+      const P = await load();
+      if (!P || typeof P.PricePreview !== 'function') return fallback || '£39';
+      const res = await P.PricePreview({ items: [{ priceId, quantity: 1 }] });
+      const item = res && res.data && res.data.details && res.data.details.lineItems && res.data.details.lineItems[0];
+      const raw = item && item.formattedTotals && item.formattedTotals.total;
+      if (raw) {
+        const clean = String(raw).replace(/\.00\b/, '').trim();
+        priceCache[priceKey] = clean;
+        try { sessionStorage.setItem('dottino:price:' + priceKey, clean); } catch (e) { /* ignore */ }
+        return clean;
+      }
+    } catch (e) { /* offline or blocked: keep GBP fallback */ }
+    return fallback || '£39';
+  }
+  window.DottinoPay = { CFG, active, hasAccess, readLicense, buy, restore, previewPrice, testMode: () => testMode };
 })();
