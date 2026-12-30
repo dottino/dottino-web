@@ -1056,6 +1056,7 @@
     ctrlEl.innerHTML = '';
     if (extraEl) extraEl.innerHTML = '';
     const AS = window.TheoryAudioScore;
+    const DL = window.TheoryDiscovery;
     if (!AS) return;
 
     const baseOpts = {
@@ -1064,6 +1065,23 @@
       trackEvent: 'event/theory/primer-play',
       trackLabel: 's' + primer.secId + '-' + primer.demoType,
     };
+
+    if (primer.demoType === 'rhythm_contrast' && DL) {
+      DL.mountSixNotesLab(mountEl, { zh: state.zh, trackEvent: 'event/theory/primer-play' });
+      return;
+    }
+    if (primer.demoType === 'scale_fix' && DL) {
+      DL.mountWhatIfMinorLab(mountEl, { zh: state.zh, trackEvent: 'event/theory/primer-play' });
+      return;
+    }
+    if (primer.demoType === 'interval_cmp' && DL) {
+      DL.mountIntervalExplorable(mountEl, { zh: state.zh, trackEvent: 'event/theory/primer-play' });
+      return;
+    }
+    if (primer.demoType === 'morendo' && DL) {
+      DL.mountMorphingMorendoLab(mountEl, { zh: state.zh, trackEvent: 'event/theory/primer-play' });
+      return;
+    }
 
     if (primer.demoType === 'rhythm_contrast') {
       const sixNotes = Array.from({ length: 6 }, () => ({ keys: ['a/4'], dur: '8' }));

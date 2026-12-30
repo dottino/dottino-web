@@ -63,6 +63,7 @@
     <li><strong>Sounding → Written (writing the player’s part):</strong> always move <strong>UP</strong> by the exact same interval.</li>
     <li><strong>Check the letter name first:</strong> a Major 2nd below C MUST be some kind of <strong>B</strong> (B♭, never A♯); a Minor 3rd below E MUST be some kind of <strong>C</strong> (C♯, never D♭).</li>
   </ul>
+  <div id="guide-trans-explorable" style="margin:14px 0"></div>
 
   <h2 class="g-h2">Build a B♭ Clarinet transposition by hand (live piano + staff)</h2>
   <p class="g-p">Try constructing the exact sounding pitch for a B♭ Clarinet playing Written C4 below — watch how the keyboard immediately distinguishes a <em>direction error</em> (D4) from an <em>enharmonic spelling error</em> (A♯3):</p>
@@ -110,6 +111,7 @@
 <script src="/theory/bank-drills-mastery.js"></script>
 <script src="/theory/interactive-lab.js"></script>
 <script src="/theory/audio-score.js"></script>
+<script src="/theory/discovery-labs.js"></script>
 <script src="/guides/guide-audio-examples.js"></script>
 <script>
 (function () {
@@ -120,6 +122,9 @@
   };
   if (window.TheoryLab) {
     window.TheoryLab.mountLab(document.getElementById('guide-trans-lab'), item, { zh: false, mirState: mirState, seenUnseenIds: [] });
+  }
+  if (window.TheoryDiscovery) {
+    window.TheoryDiscovery.mountTransposeExplorable(document.getElementById('guide-trans-explorable'), { trackEvent: 'event/guide/hear-example' });
   }
 })();
 </script>

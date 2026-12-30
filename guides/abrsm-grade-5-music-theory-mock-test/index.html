@@ -62,6 +62,10 @@
 
   <section id="guide-audio-examples" data-guide="mock-test"></section>
 
+  <h2 class="g-h2">Mini Discovery Lesson: Six identical notes — 3/4 or 6/8?</h2>
+  <p class="g-p">Before memorising time-signature rules, try changing the beaming and turning teaching accents off below to hear what metre actually changes:</p>
+  <div id="guide-six-notes" style="margin:14px 0"></div>
+
   <h2 class="g-h2">Exact 75-mark ABRSM Grade 5 online exam structure</h2>
   <p class="g-p">The online Grade 5 paper lasts <strong>120 minutes (2 hours)</strong> and distributes <strong>75 marks</strong> across 7 fixed sections. Boundaries are strictly cumulative: <strong>Pass 50/75</strong>, <strong>Merit 60/75</strong>, <strong>Distinction 65/75</strong>.</p>
   <div class="g-table-wrap">
@@ -114,12 +118,16 @@
 <script src="/theory/bank-drills-mastery.js"></script>
 <script src="/theory/interactive-lab.js"></script>
 <script src="/theory/audio-score.js"></script>
+<script src="/theory/discovery-labs.js"></script>
 <script src="/guides/guide-audio-examples.js"></script>
 <script>
 (function () {
   var st = { letter: 'f', oct: 4, acc: '#', solved: false, movedOnce: false, showStepHint: false };
   if (window.TheoryLab) {
     window.TheoryLab.mountHeroChallenge(document.getElementById('guide-hero-lab'), { zh: false, heroState: st });
+  }
+  if (window.TheoryDiscovery) {
+    window.TheoryDiscovery.mountSixNotesLab(document.getElementById('guide-six-notes'), { zh: false, trackEvent: 'event/guide/hear-example' });
   }
 })();
 </script>
