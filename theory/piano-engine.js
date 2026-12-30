@@ -6,6 +6,7 @@
   let room = null;
   let gen = 0;
   let timers = [];
+  let rafId = 0;
   let unlocked = false;
   const buf = {};
   const loads = {};
@@ -93,6 +94,10 @@
     gen++;
     timers.forEach(clearTimeout);
     timers = [];
+    if (rafId) {
+      try { cancelAnimationFrame(rafId); } catch (e) {}
+      rafId = 0;
+    }
     if (bus && ctx) {
       const b = bus;
       try { b.gain.setTargetAtTime(0, ctx.currentTime, 0.015); } catch (e) {}
@@ -219,5 +224,79 @@
     });
   }
 
-  window.TheoryPiano = { stop, playInterval, playNotes, playProgression, playMorendo, playRhythmPattern, playTermDemo };
+  function playSequence(events, opts) {
+    // events: Array<{ midis: number[], dur: number, gap?: number, vel?: number, noteIdx?: number, label?: string }>
+    // opts: { rate?: 0.75 | 1, onStep?: fn(idx, ev), onProgress?: fn(pct), onEnd?: fn(completed) }
+    stop(); unlock();
+    const myGen = gen;
+    const rate = (opts && opts.rate) ? Number(opts.rate) : 1;
+    const scale = 1 / Math.max(0.5, Math.min(1.5, rate));
+    const list = Array.isArray(events) ? events : [];
+    if (!list.length) {
+      if (opts && opts.onEnd) opts.onEnd(true);
+      return Promise.resolve(true);
+    }
+    const allMidis = [];
+    list.forEach((ev) => { (ev.midis || []).forEach((m) => allMidis.push(m)); });
+
+    return loadAll(allMidis).then(() => {
+      if (myGen !== gen) {
+        if (opts && opts.onEnd) opts.onEnd(false);
+        return false;
+      }
+      return new Promise((resolve) => {
+        let cursor = 0.04;
+        const schedule = list.map((ev, idx) => {
+          const dur = Math.max(0.08, (ev.dur || 0.4) * scale);
+          const stepGap = (ev.gap != null ? ev.gap : ev.dur || 0.4) * scale;
+          const start = cursor;
+          cursor += Math.max(0.08, stepGap);
+          return { idx, ev, start, dur };
+        });
+        const totalSec = Math.max(0.2, cursor + 0.35 * scale);
+
+        schedule.forEach(({ idx, ev, start, dur }) => {
+          const ms = ev.midis || [];
+          const vel = ev.vel != null ? ev.vel : 0.74;
+          ms.forEach((m, ni) => {
+            const v = ms.length > 1 ? (ni === ms.length - 1 ? Math.min(0.84, vel + 0.05) : Math.max(0.48, vel - 0.10)) : vel;
+            note(m, start + ni * 0.008, v, ev.hold ? ev.hold * scale : dur * 0.92);
+          });
+          timers.push(setTimeout(() => {
+            if (myGen !== gen) return;
+            if (opts && opts.onStep) opts.onStep(idx, ev);
+          }, Math.max(0, Math.round(start * 1000))));
+        });
+
+        const tStart = performance.now();
+        function tick() {
+          if (myGen !== gen) {
+            resolve(false);
+            return;
+          }
+          const elapsed = (performance.now() - tStart) / 1000;
+          const pct = Math.min(100, (elapsed / totalSec) * 100);
+          if (opts && opts.onProgress) opts.onProgress(pct);
+          if (elapsed < totalSec) {
+            rafId = requestAnimationFrame(tick);
+          } else {
+            rafId = 0;
+          }
+        }
+        if (opts && opts.onProgress) {
+          opts.onProgress(2);
+          rafId = requestAnimationFrame(tick);
+        }
+
+        timers.push(setTimeout(() => {
+          if (myGen !== gen) { resolve(false); return; }
+          if (opts && opts.onProgress) opts.onProgress(100);
+          if (opts && opts.onEnd) opts.onEnd(true);
+          resolve(true);
+        }, Math.round(totalSec * 1000)));
+      });
+    });
+  }
+
+  window.TheoryPiano = { stop, playInterval, playNotes, playProgression, playMorendo, playRhythmPattern, playTermDemo, playSequence };
 })();

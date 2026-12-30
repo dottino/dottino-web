@@ -786,7 +786,7 @@
           <div class="primer-demo">
             <div class="eyebrow">Interactive Audio &amp; Notation Demo</div>
             <div style="font-size:14px;font-weight:700">${esc(primer.demoLabel)}</div>
-            <div id="primer-staff" class="score-box" style="padding:6px 8px"></div>
+            <div id="primer-audio-mount"></div>
             <div id="primer-controls" class="mir-controls"></div>
             <div id="primer-extra"></div>
           </div>
@@ -1015,7 +1015,8 @@
     // Bind Primers
     $app.querySelectorAll('[data-pidx]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        PIANO && PIANO.stop();
+        if (window.TheoryAudioScore) window.TheoryAudioScore.stop();
+        else if (PIANO) PIANO.stop();
         state.primerIdx = Number(btn.getAttribute('data-pidx')) || 0;
         renderLanding();
       });
@@ -1048,63 +1049,173 @@
   }
 
   function mountPrimerDemo(primer) {
-    const staffEl = document.getElementById('primer-staff');
+    const mountEl = document.getElementById('primer-audio-mount');
     const ctrlEl = document.getElementById('primer-controls');
     const extraEl = document.getElementById('primer-extra');
-    if (!staffEl || !ctrlEl) return;
+    if (!mountEl || !ctrlEl) return;
+    ctrlEl.innerHTML = '';
     if (extraEl) extraEl.innerHTML = '';
+    const AS = window.TheoryAudioScore;
+    if (!AS) return;
+
+    const baseOpts = {
+      id: 'primer-' + primer.secId,
+      compact: true,
+      trackEvent: 'event/theory/primer-play',
+      trackLabel: 's' + primer.secId + '-' + primer.demoType,
+    };
 
     if (primer.demoType === 'rhythm_contrast') {
-      STAFF.renderScore(staffEl, {
-        clef: 'treble', timeSig: '6/8', scale: 1.15, barWidth: 220, height: 112,
-        notes: Array.from({ length: 6 }, () => ({ keys: ['a/4'], dur: '8' })),
-        beams: [[0, 2], [3, 5]],
-      });
-      ctrlEl.innerHTML = `
-        <button type="button" class="btn outline sm" id="pd-34">♪ Hear 3/4 (2+2+2)</button>
-        <button type="button" class="btn spruce sm" id="pd-68">♪ Hear 6/8 (3+3)</button>`;
-      document.getElementById('pd-34').onclick = () => PIANO.playRhythmPattern([1, 1, 1, 1, 1, 1], [1, 0, 1, 0, 1, 0], 116);
-      document.getElementById('pd-68').onclick = () => PIANO.playRhythmPattern([1, 1, 1, 1, 1, 1], [1, 0, 0, 1, 0, 0], 116);
+      const sixNotes = Array.from({ length: 6 }, () => ({ keys: ['a/4'], dur: '8' }));
+      AS.mountCard(mountEl, Object.assign({}, baseOpts, {
+        defaultVariant: 1,
+        variants: [
+          {
+            key: '3-4',
+            label: '3/4 (2 + 2 + 2)',
+            score: { clef: 'treble', timeSig: '3/4', scale: 1.15, barWidth: 230, height: 112, notes: sixNotes, beams: [[0, 1], [2, 3], [4, 5]] },
+            events: [
+              { midis: [72], dur: 0.25, vel: 0.86, noteIdx: 0, label: 'Beat 1 (strong)' },
+              { midis: [64], dur: 0.25, vel: 0.52, noteIdx: 1, label: '1-and' },
+              { midis: [72], dur: 0.25, vel: 0.80, noteIdx: 2, label: 'Beat 2 (strong)' },
+              { midis: [64], dur: 0.25, vel: 0.52, noteIdx: 3, label: '2-and' },
+              { midis: [72], dur: 0.25, vel: 0.80, noteIdx: 4, label: 'Beat 3 (strong)' },
+              { midis: [64], dur: 0.25, vel: 0.52, noteIdx: 5, label: '3-and' },
+            ],
+          },
+          {
+            key: '6-8',
+            label: '6/8 (3 + 3)',
+            score: { clef: 'treble', timeSig: '6/8', scale: 1.15, barWidth: 230, height: 112, notes: sixNotes, beams: [[0, 2], [3, 5]] },
+            events: [
+              { midis: [72], dur: 0.25, vel: 0.88, noteIdx: 0, label: 'ONE (group of 3)' },
+              { midis: [64], dur: 0.25, vel: 0.50, noteIdx: 1, label: '2' },
+              { midis: [64], dur: 0.25, vel: 0.50, noteIdx: 2, label: '3' },
+              { midis: [72], dur: 0.25, vel: 0.84, noteIdx: 3, label: 'TWO (group of 3)' },
+              { midis: [64], dur: 0.25, vel: 0.50, noteIdx: 4, label: '5' },
+              { midis: [64], dur: 0.25, vel: 0.50, noteIdx: 5, label: '6' },
+            ],
+          },
+        ],
+      }));
     } else if (primer.demoType === 'transposition') {
-      STAFF.renderScore(staffEl, {
-        clef: 'treble', scale: 1.18, barWidth: 230, height: 112,
-        notes: [{ keys: ['c/4'], dur: 'q', label: 'C4' }, { keys: ['d/4'], dur: 'q', label: 'D4' }, { keys: ['e/4'], dur: 'q', label: 'E4' }, { keys: ['f/4'], dur: 'q', label: 'F4' }],
-      });
-      ctrlEl.innerHTML = `
-        <button type="button" class="btn outline sm" id="pd-wr">♪ Written (C–F)</button>
-        <button type="button" class="btn spruce sm" id="pd-sd">♪ Sounding B♭ (B♭–E♭)</button>`;
-      document.getElementById('pd-wr').onclick = () => PIANO.playNotes([60, 62, 64, 65], 0.42);
-      document.getElementById('pd-sd').onclick = () => PIANO.playNotes([58, 60, 62, 63], 0.42);
+      AS.mountCard(mountEl, Object.assign({}, baseOpts, {
+        defaultVariant: 0,
+        variants: [
+          {
+            key: 'written',
+            label: 'Written (C–F)',
+            score: { clef: 'treble', scale: 1.15, barWidth: 240, height: 120, notes: [{ keys: ['c/4'], dur: 'q', label: 'C4' }, { keys: ['d/4'], dur: 'q', label: 'D4' }, { keys: ['e/4'], dur: 'q', label: 'E4' }, { keys: ['f/4'], dur: 'q', label: 'F4' }] },
+            events: [
+              { midis: [60], dur: 0.42, noteIdx: 0, label: 'Written C4' },
+              { midis: [62], dur: 0.42, noteIdx: 1, label: 'Written D4' },
+              { midis: [64], dur: 0.42, noteIdx: 2, label: 'Written E4' },
+              { midis: [65], dur: 0.65, noteIdx: 3, label: 'Written F4' },
+            ],
+          },
+          {
+            key: 'sounding',
+            label: 'Sounding B♭ (B♭–E♭)',
+            score: { clef: 'treble', scale: 1.15, barWidth: 240, height: 128, notes: [{ keys: ['bb/3'], dur: 'q', color: '#1E7F5C', label: 'B♭3' }, { keys: ['c/4'], dur: 'q', color: '#1E7F5C', label: 'C4' }, { keys: ['d/4'], dur: 'q', color: '#1E7F5C', label: 'D4' }, { keys: ['eb/4'], dur: 'q', color: '#1E7F5C', label: 'E♭4' }] },
+            events: [
+              { midis: [58], dur: 0.42, noteIdx: 0, label: 'Sounding B♭3 (down M2)' },
+              { midis: [60], dur: 0.42, noteIdx: 1, label: 'Sounding C4' },
+              { midis: [62], dur: 0.42, noteIdx: 2, label: 'Sounding D4' },
+              { midis: [63], dur: 0.65, noteIdx: 3, label: 'Sounding E♭4' },
+            ],
+          },
+        ],
+      }));
     } else if (primer.demoType === 'scale_fix') {
-      STAFF.renderScore(staffEl, {
-        clef: 'treble', scale: 1.12, barWidth: 255, height: 112,
-        notes: [{ keys: ['e/5'], dur: 'q' }, { keys: ['f/5'], dur: 'q' }, { keys: ['g#/5'], dur: 'q', color: '#1E7F5C', label: 'G♯' }, { keys: ['a/5'], dur: 'h' }],
-      });
-      ctrlEl.innerHTML = `
-        <button type="button" class="btn outline sm" id="pd-nat">♪ Natural (G♮–A)</button>
-        <button type="button" class="btn spruce sm" id="pd-har">♪ Harmonic (G♯–A ✓)</button>`;
-      document.getElementById('pd-nat').onclick = () => PIANO.playNotes([69, 71, 72, 74, 76, 77, 79, 81], 0.30);
-      document.getElementById('pd-har').onclick = () => PIANO.playNotes([69, 71, 72, 74, 76, 77, 80, 81], 0.30);
+      AS.mountCard(mountEl, Object.assign({}, baseOpts, {
+        defaultVariant: 1,
+        variants: [
+          {
+            key: 'natural',
+            label: 'Natural (G♮–A)',
+            score: { clef: 'treble', scale: 1.12, barWidth: 255, height: 118, notes: [{ keys: ['e/5'], dur: 'q', label: 'E' }, { keys: ['f/5'], dur: 'q', label: 'F' }, { keys: ['gn/5'], dur: 'q', color: '#8A5A2B', label: 'G♮' }, { keys: ['a/5'], dur: 'h', label: 'A' }] },
+            events: [
+              { midis: [76], dur: 0.36, noteIdx: 0, label: '5th · E5' },
+              { midis: [77], dur: 0.36, noteIdx: 1, label: '6th · F5' },
+              { midis: [79], dur: 0.44, noteIdx: 2, label: 'Natural 7th · G♮5 (no semitone pull)' },
+              { midis: [81], dur: 0.78, noteIdx: 3, label: 'Tonic · A5' },
+            ],
+          },
+          {
+            key: 'harmonic',
+            label: 'Harmonic (G♯–A ✓)',
+            score: { clef: 'treble', scale: 1.12, barWidth: 255, height: 118, notes: [{ keys: ['e/5'], dur: 'q', label: 'E' }, { keys: ['f/5'], dur: 'q', label: 'F' }, { keys: ['g#/5'], dur: 'q', color: '#1E7F5C', label: 'G♯' }, { keys: ['a/5'], dur: 'h', label: 'A' }] },
+            events: [
+              { midis: [76], dur: 0.36, noteIdx: 0, label: '5th · E5' },
+              { midis: [77], dur: 0.36, noteIdx: 1, label: '6th · F5' },
+              { midis: [80], dur: 0.48, noteIdx: 2, label: 'Raised 7th · G♯5 (leading note pull!)' },
+              { midis: [81], dur: 0.80, noteIdx: 3, label: 'Tonic · A5' },
+            ],
+          },
+        ],
+      }));
     } else if (primer.demoType === 'interval_cmp') {
-      STAFF.renderScore(staffEl, {
-        clef: 'bass', scale: 1.18, barWidth: 230, height: 116,
+      const scoreSpec = {
+        clef: 'bass', scale: 1.18, barWidth: 235, height: 122,
         notes: [{ keys: ['c/3', 'e/3'], dur: 'h', label: 'Maj 3rd' }, { keys: ['c/3', 'e/4'], dur: 'h', label: 'Maj 10th' }],
-      });
-      ctrlEl.innerHTML = `
-        <button type="button" class="btn outline sm" id="pd-m3">♪ Major 3rd (C3–E3)</button>
-        <button type="button" class="btn spruce sm" id="pd-m10">♪ Major 10th (C3–E4)</button>`;
-      document.getElementById('pd-m3').onclick = () => PIANO.playInterval(48, 52);
-      document.getElementById('pd-m10').onclick = () => PIANO.playInterval(48, 64);
+      };
+      AS.mountCard(mountEl, Object.assign({}, baseOpts, {
+        defaultVariant: 0,
+        variants: [
+          {
+            key: 'maj3',
+            label: 'Major 3rd (C3–E3)',
+            score: scoreSpec,
+            events: [
+              { midis: [48], dur: 0.55, noteIdx: 0, label: 'Lower note C3' },
+              { midis: [52], dur: 0.60, noteIdx: 0, label: 'Upper note E3 (3rd)' },
+              { midis: [48, 52], dur: 1.10, noteIdx: 0, label: 'Major 3rd together' },
+            ],
+          },
+          {
+            key: 'maj10',
+            label: 'Major 10th (C3–E4)',
+            score: scoreSpec,
+            events: [
+              { midis: [48], dur: 0.55, noteIdx: 1, label: 'Lower note C3' },
+              { midis: [64], dur: 0.60, noteIdx: 1, label: 'Upper note E4 (3 + 7 = 10th!)' },
+              { midis: [48, 64], dur: 1.10, noteIdx: 1, label: 'Compound Major 10th together' },
+            ],
+          },
+        ],
+      }));
     } else if (primer.demoType === 'cadence_context') {
-      // Blind listen first (Review Report Page 6 recommendation!)
-      STAFF.renderScore(staffEl, {
-        clef: 'treble', scale: 1.18, barWidth: 230, height: 112,
+      const scoreSpec = {
+        clef: 'treble', scale: 1.18, barWidth: 235, height: 118,
         notes: [{ keys: ['f/4', 'a/4', 'c/5'], dur: 'h', label: 'F maj' }, { keys: ['e/4', 'g/4', 'c/5'], dur: 'h', label: 'C maj' }],
-      });
+      };
+      AS.mountCard(mountEl, Object.assign({}, baseOpts, {
+        defaultVariant: 0,
+        variants: [
+          {
+            key: 'phrase-a',
+            label: 'Phrase A (Blind)',
+            score: scoreSpec,
+            events: [
+              { midis: [48, 55, 60, 64], dur: 0.85, noteIdx: -1, label: 'Context chord…' },
+              { midis: [53, 57, 60, 65], dur: 0.88, noteIdx: 0, label: 'F major chord' },
+              { midis: [48, 55, 60, 64], dur: 1.35, noteIdx: 1, label: 'C major chord' },
+            ],
+          },
+          {
+            key: 'phrase-b',
+            label: 'Phrase B (Blind)',
+            score: scoreSpec,
+            events: [
+              { midis: [58, 62, 65, 70], dur: 0.85, noteIdx: -1, label: 'Context chord…' },
+              { midis: [53, 57, 60, 65], dur: 0.88, noteIdx: 0, label: 'F major chord' },
+              { midis: [48, 55, 60, 64], dur: 1.35, noteIdx: 1, label: 'C major chord' },
+            ],
+          },
+        ],
+      }));
       const g = state.primerBlindGuess;
       ctrlEl.innerHTML = `
-        <button type="button" class="btn outline sm" id="pd-cad-a">♪ Play Phrase A</button>
-        <button type="button" class="btn outline sm" id="pd-cad-b">♪ Play Phrase B</button>
         <button type="button" class="btn ${g === 'A' ? 'spruce' : 'outline'} sm" id="pd-ga">Phrase A sounds finished</button>
         <button type="button" class="btn ${g === 'B' ? 'coral' : 'outline'} sm" id="pd-gb">Phrase B sounds finished</button>`;
       if (extraEl && g) {
@@ -1115,31 +1226,68 @@
               : 'Listen again: Phrase A resolves home in C Major (IV → I Plagal), while Phrase B hangs on the dominant in F Major (I → V Imperfect).'}
           </div>`;
       }
-      document.getElementById('pd-cad-a').onclick = () => PIANO.playProgression([[48, 55, 60, 64], [53, 57, 60, 65], [48, 55, 60, 64]], 0.92);
-      document.getElementById('pd-cad-b').onclick = () => PIANO.playProgression([[58, 62, 65, 70], [53, 57, 60, 65], [48, 55, 60, 64]], 0.92);
       document.getElementById('pd-ga').onclick = () => { state.primerBlindGuess = 'A'; renderLanding(); };
       document.getElementById('pd-gb').onclick = () => { state.primerBlindGuess = 'B'; renderLanding(); };
     } else if (primer.demoType === 'morendo') {
-      STAFF.renderScore(staffEl, {
-        clef: 'treble', scale: 1.12, barWidth: 245, height: 112,
-        notes: [{ keys: ['a/4'], dur: 'q' }, { keys: ['g/4'], dur: 'q' }, { keys: ['f/4'], dur: 'q' }, { keys: ['e/4'], dur: 'q' }],
-      });
-      ctrlEl.innerHTML = `
-        <button type="button" class="btn outline sm" id="pd-plain">♪ Plain</button>
-        <button type="button" class="btn spruce sm" id="pd-mor">♪ Morendo</button>
-        <button type="button" class="btn outline sm" id="pd-str">♪ Stringendo</button>
-        <button type="button" class="btn outline sm" id="pd-stac">♪ Staccato</button>`;
-      document.getElementById('pd-plain').onclick = () => PIANO.playTermDemo('plain');
-      document.getElementById('pd-mor').onclick = () => PIANO.playTermDemo('morendo');
-      document.getElementById('pd-str').onclick = () => PIANO.playTermDemo('stringendo');
-      document.getElementById('pd-stac').onclick = () => PIANO.playTermDemo('staccato');
+      const scoreSpec = {
+        clef: 'treble', scale: 1.08, barWidth: 265, height: 112,
+        notes: [
+          { keys: ['a/4'], dur: 'q' }, { keys: ['g/4'], dur: 'q' }, { keys: ['f/4'], dur: 'q' },
+          { keys: ['e/4'], dur: 'q' }, { keys: ['d/4'], dur: 'q' }, { keys: ['c/4'], dur: 'q' },
+        ],
+      };
+      const line = [69, 67, 65, 64, 62, 60];
+      AS.mountCard(mountEl, Object.assign({}, baseOpts, {
+        defaultVariant: 1,
+        variants: [
+          {
+            key: 'plain',
+            label: 'Plain',
+            score: scoreSpec,
+            events: line.map((m, i) => ({ midis: [m], dur: 0.34, vel: 0.72, noteIdx: i, label: 'Steady tempo & tone' })),
+          },
+          {
+            key: 'morendo',
+            label: 'Morendo',
+            score: scoreSpec,
+            events: line.map((m, i) => ({ midis: [m], dur: 0.34 + i * 0.09, vel: Math.max(0.18, 0.80 - i * 0.11), noteIdx: i, label: i > 2 ? 'Morendo · slower & softer…' : 'Morendo (dying away)' })),
+          },
+          {
+            key: 'stringendo',
+            label: 'Stringendo',
+            score: scoreSpec,
+            events: line.map((m, i) => ({ midis: [m], dur: Math.max(0.17, 0.42 - i * 0.045), vel: Math.min(0.90, 0.62 + i * 0.05), noteIdx: i, label: 'Stringendo · pressing faster!' })),
+          },
+          {
+            key: 'staccato',
+            label: 'Staccato',
+            score: scoreSpec,
+            events: line.map((m, i) => ({ midis: [m], dur: 0.11, gap: 0.34, vel: 0.76, noteIdx: i, label: 'Staccato · detached & crisp' })),
+          },
+        ],
+      }));
     } else {
-      STAFF.renderScore(staffEl, {
-        clef: 'treble', keySig: 'G', timeSig: '3/4', scale: 1.05, barWidth: 135, height: 112,
-        bars: DATA.CONTEXT_SCORE.bars.slice(0, 2),
-      });
-      ctrlEl.innerHTML = `<button type="button" class="btn spruce sm" id="pd-ctx">♪ Hear Bars 1–4 (Allegretto)</button>`;
-      document.getElementById('pd-ctx').onclick = () => PIANO.playNotes([74, 71, 72, 74, 76, 74, 72, 69, 71, 72, 71], 0.34);
+      const twoBars = DATA.CONTEXT_SCORE.bars.slice(0, 2);
+      const ctxMidis = [74, 71, 72, 74, 76, 74, 72, 69];
+      AS.mountCard(mountEl, Object.assign({}, baseOpts, {
+        variants: [
+          {
+            key: 'bars1-2',
+            label: 'Bars 1–2 (G Major · Allegretto)',
+            score: { clef: 'treble', keySig: 'G', timeSig: '3/4', scale: 1.05, barWidth: 145, height: 112, bars: twoBars },
+            events: [
+              { midis: [74], dur: 0.36, noteIdx: 0, label: 'Bar 1 · D5' },
+              { midis: [71], dur: 0.36, noteIdx: 1, label: 'Bar 1 · B4' },
+              { midis: [72], dur: 0.22, noteIdx: 2, label: 'Bar 1 · C5' },
+              { midis: [74], dur: 0.22, noteIdx: 3, label: 'Bar 1 · D5' },
+              { midis: [76], dur: 0.36, noteIdx: 4, label: 'Bar 2 · E5' },
+              { midis: [74], dur: 0.36, noteIdx: 5, label: 'Bar 2 · D5' },
+              { midis: [72], dur: 0.22, noteIdx: 6, label: 'Bar 2 · C5' },
+              { midis: [69], dur: 0.55, noteIdx: 7, label: 'Bar 2 · A4' },
+            ],
+          },
+        ],
+      }));
     }
   }
 
